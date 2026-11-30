@@ -1,5 +1,5 @@
 /* AURA Evolution: deterministic football simulation, independent of rendering. */
-(function(root,factory){const api=factory(typeof module==="object"&&module.exports?require("./provision-gameplay"):root.AuraProVision);if(typeof module==="object"&&module.exports)module.exports=api;else root.AuraMatch=api;})(typeof globalThis!=="undefined"?globalThis:this,function(PVF){
+(function(root,factory){const api=factory(typeof module==="object"&&module.exports?require("./provision-gameplay-control2"):root.AuraProVision);if(typeof module==="object"&&module.exports)module.exports=api;else root.AuraMatch=api;})(typeof globalThis!=="undefined"?globalThis:this,function(PVF){
   "use strict";
   const FIELD={length:105,width:68,goal:7.32,height:2.44};
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -32,7 +32,7 @@
     const players=sides.flatMap((t,team)=>t.players.map((p,i)=>{
       const slot=t.slots?.[i],baseX=slot?(50-slot[2])*.96:SHAPE[i][1],baseZ=slot?(slot[1]-50)*.58:SHAPE[i][2];
       return {id:p.id,name:p.name,originalId:p.originalId||null,real:!!p.real,photo:p.photo||null,number:i+1,team,index:i,pos:i===0?"POR":p.pos,overall:clamp(p.overall||70,1,99),pace:PVF.rating(p,"pace"),passing:PVF.rating(p,"passing"),shooting:PVF.rating(p,"shooting"),
-        baseX,baseZ,x:0,z:0,vx:0,vz:0,faceX:team===0?1:-1,faceZ:0,stamina:clamp(Number.isFinite(p.fitness)?p.fitness:100,0,100),cooldown:0,skillTime:0,skillCooldown:0,yellows:0,sentOff:false,run:0,turn:0,dribbleTime:0,action:null,actionTime:0,actionDuration:0,diveSide:1};
+        baseX,baseZ,role:slot?.[0]||SHAPE[i][0],x:0,z:0,vx:0,vz:0,faceX:team===0?1:-1,faceZ:0,stamina:clamp(Number.isFinite(p.fitness)?p.fitness:100,0,100),cooldown:0,skillTime:0,skillCooldown:0,yellows:0,sentOff:false,run:0,turn:0,dribbleTime:0,action:null,actionTime:0,actionDuration:0,diveSide:1};
     }));
     const game={gameplay:"provision",gameplayRevision:"control-2",inputBuffer:[null,null],players,ball:{x:0,y:.22,z:0,vx:0,vy:0,vz:0,spin:0,owner:null,lastTouch:0,freeTime:0,lastKicker:null},
       score:[0,0],elapsed:0,visualTime:0,seconds,half:1,phase:"kickoff",phaseTime:1.1,controlled:9,awayControlled:20,localTwoPlayer:!!options.localTwoPlayer,events:[],
@@ -45,10 +45,26 @@
     reset(game,0);return game;
   }
   function direction(game,team){return (team===0?1:-1)*(game.half===1?1:-1);}
+  function offsideLine(game,team){
+    const d=direction(game,team);
+    let deepest=-52.5,line=-52.5;
+    for(const opponent of game.players){
+      if(opponent.team===team||opponent.sentOff)continue;
+      const x=opponent.x*d;
+      if(x>=deepest){line=deepest;deepest=x;}
+      else if(x>line)line=x;
+    }
+    return line;
+  }
+  function offsideAtRelease(game,p,target){
+    if(game.setPiece?.kind==="corner"||(game.directDelivery&&dist(p,game.directDelivery)<2.4))return false;
+    const d=direction(game,p.team);
+    return target.x*d>0&&target.x*d>Math.max(game.ball.x*d,offsideLine(game,p.team))+.15;
+  }
   function animate(p,kind,duration){p.action=kind;p.actionTime=p.actionDuration=duration;}
   function event(game,type,text,extra={}){const e={type,text,at:game.elapsed,minute:Math.min(90,Math.floor(game.elapsed/game.seconds*90)),...extra};game.events.push(e);if(game.events.length>80)game.events.shift();return e;}
   function reset(game,kicking){
-    game.restart=null;game.defensiveRoles=null;game.inputBuffer=[null,null];
+    game.restart=null;game.directDelivery=null;game.defensiveRoles=null;game.inputBuffer=[null,null];
     for(const p of game.players){const d=direction(game,p.team);p.x=p.sentOff?(p.team===0?-75:75):p.baseX*d;p.z=p.sentOff?0:p.baseZ*d;p.vx=p.vz=0;p.faceX=d;p.faceZ=0;p.cooldown=.3;p.skillTime=0;p.skillCooldown=0;p.sprinting=false;p.closeControl=false;p.slideTime=0;p.action=null;p.actionTime=0;}
     const taker=game.players.find(p=>p.team===kicking&&p.index===9&&!p.sentOff)||game.players.find(p=>p.team===kicking&&p.index!==0&&!p.sentOff),support=game.players.find(p=>p.team===kicking&&p.index===7&&!p.sentOff)||taker;
     if(!taker)throw Error("No hay sacador disponible.");taker.x=-direction(game,kicking)*1.4;taker.z=0;if(support!==taker){support.x=-direction(game,kicking)*5;support.z=6;}
@@ -61,6 +77,7 @@
   }
   function ownBall(game,index){
     const p=game.players[index],b=game.ball;
+    game.directDelivery=null;
     if(b.owner===null&&game.passTarget!==null&&index!==b.lastKicker){
       if(p.team===b.lastTouch){
         game.stats[p.team].completed++;
@@ -92,6 +109,7 @@
   }
   function launch(game,p,target,speed,lift){
     const b=game.ball,dx=target.x-b.x,dz=target.z-b.z,len=Math.hypot(dx,dz)||1;
+    game.directDelivery=null;
     Object.assign(b,{owner:null,dribble:null,dribbleLoose:false,vx:dx/len*speed,vz:dz/len*speed,vy:lift,spin:0,y:.26,freeTime:0,lastTouch:p.team,lastKicker:game.players.indexOf(p),lastKickerIdentity:{id:p.id,name:p.name,team:p.team}});game.offsideTarget=null;p.cooldown=.42;
   }
   function laneRisk(game,p,target){
@@ -103,25 +121,28 @@
       return risk+Math.max(0,3.8-gap)*(1.1+q.overall/100);
     },0);
   }
-  function pass(game,p,input,through=false,lob=false){
+  function pass(game,p,input,through=false,lob=false,receiver=null){
     const d=direction(game,p.team);let aimX=Number(input.x)||0,aimZ=Number(input.z)||0;
     if(Math.hypot(aimX,aimZ)<.1){aimX=p.faceX||d;aimZ=p.faceZ||0;}
     const aimLen=Math.hypot(aimX,aimZ)||1;
     const alignment=q=>((q.x-p.x)*aimX+(q.z-p.z)*aimZ)/((dist(p,q)||1)*aimLen);
-    const candidates=game.players.filter(q=>q.team===p.team&&!q.sentOff&&q!==p&&dist(p,q)>3&&dist(p,q)<(lob?72:49)&&(q.index!==0||(!through&&alignment(q)>.6)));
-    candidates.sort((a,b)=>{
-      const score=q=>alignment(q)*25-dist(p,q)*.12-laneRisk(game,p,q)*1.4+(through?(q.x-p.x)*d*.15:0);return score(b)-score(a);
-    });
-    const target=candidates[0];if(!target)return false;
-    const r=dist(p,target),lead=through?clamp(4+r*.12,4,8):lob?1.5:1.1,delivery=PVF.pass(p,Number.isFinite(input.power)?input.power:through?.8:.6,r,lob),flight=clamp(r/delivery.speed,.15,2);
+    let target=receiver;
+    if(!target){
+      const candidates=game.players.filter(q=>q.team===p.team&&!q.sentOff&&q!==p&&dist(p,q)>3&&dist(p,q)<(lob?72:49)&&(q.index!==0||(!through&&alignment(q)>.6)));
+      const score=q=>alignment(q)*25-dist(p,q)*.12-laneRisk(game,p,q)*1.4+(through?(q.x-p.x)*d*.15:0);
+      candidates.sort((a,b)=>score(b)-score(a));
+      target=candidates[0];
+    }
+    if(!target)return false;
+    const r=dist(p,target),lead=through?clamp(4+r*.12,4,8):0,delivery=PVF.pass(p,Number.isFinite(input.power)?input.power:through?.8:.6,r,lob),flight=clamp(r/delivery.speed,.15,2);
     const spot={x:clamp(target.x+target.vx*flight*.55+d*lead,-50,50),z:clamp(target.z+target.vz*flight*.55,-32,32)};
+    const offside=offsideAtRelease(game,p,target);
     game.setPiece=null;
     launch(game,p,spot,delivery.speed,delivery.lift);p.cooldown=.45;
     game.passTarget=game.players.indexOf(target);game.passRun={index:game.passTarget,...spot,until:game.elapsed+(lob?5:3.5)};
     // Judge the recipient at the moment the pass is released: the second-last
     // opponent sets the offside line, but only in the attacking half.
-    const offsideLine=game.players.filter(q=>q.team!==p.team&&!q.sentOff).map(q=>q.x*d).sort((a,b)=>b-a)[1];
-    game.offsideTarget=target.x*d>0&&target.x*d>p.x*d+.15&&target.x*d>offsideLine+.15?game.passTarget:null;
+    game.offsideTarget=offside?game.passTarget:null;
     game.stats[p.team].passes++;playerStat(game,p).passes++;
     if(through)game.stats[p.team].throughBalls++;
     animate(p,'pass',.34);event(game,"pass",p.name+(lob?" envía un pase elevado":through?" filtra al espacio":" combina"));return true;
@@ -134,14 +155,13 @@
       return score(a)-score(b);
     })[0];
     const spot={x:clamp(target.x+target.vx*.2+d*1.5,-50,50),z:clamp(target.z+target.vz*.2,-30,30)},range=dist(p,spot);
-    const wasCorner=game.setPiece?.kind==="corner";
+    const offside=offsideAtRelease(game,p,target);
     const delivery=PVF.pass(p,.7,range,true);
     launch(game,p,spot,delivery.speed,delivery.lift);p.cooldown=.45;
     game.passTarget=game.players.indexOf(target);
     game.passRun={index:game.passTarget,...spot,until:game.elapsed+5};
     // At a corner there is no offside offence directly from the delivery.
-    const line=game.players.filter(q=>q.team!==p.team&&!q.sentOff).map(q=>q.x*d).sort((a,b)=>b-a)[1];
-    game.offsideTarget=wasCorner?null:target.x*d>0&&target.x*d>p.x*d+.15&&target.x*d>line+.15?game.passTarget:null;
+    game.offsideTarget=offside?game.passTarget:null;
     game.setPiece=null;
     game.stats[p.team].passes++;playerStat(game,p).passes++;game.stats[p.team].crosses++;
     animate(p,"pass",.42);event(game,"cross","¡Centro de "+p.name+" al área!",{team:p.team,player:p.id});
@@ -418,13 +438,13 @@
   // Favour safe forward passing lanes and avoid offside receivers.
   function aiPassChoice(game,p){
     const d=direction(game,p.team),opponents=game.players.filter(q=>q.team!==p.team&&!q.sentOff);
-    const offsideLine=opponents.map(q=>q.x*d).sort((a,b)=>b-a)[1]??53;
+    const line=offsideLine(game,p.team);
     let best=null,highest=-Infinity;
     for(const q of game.players){
       if(q.team!==p.team||q===p||q.sentOff||q.index===0)continue;
       const range=dist(p,q),forward=(q.x-p.x)*d;
       if(range<5||range>46)continue;
-      if(q.x*d>0&&q.x*d>p.x*d+.15&&q.x*d>offsideLine-1)continue;
+      if(q.x*d>0&&q.x*d>game.ball.x*d+.15&&q.x*d>line-1)continue;
       const risk=laneRisk(game,p,q),guard=opponents.reduce((min,o)=>Math.min(min,dist(o,q)),99);
       const space=clamp(guard-2,0,6);
       const score=forward*.40+space*.9-range*.14-risk*2.1+
@@ -432,10 +452,10 @@
       if(score>highest){highest=score;best={q,range,forward,risk,space};}
     }
     if(!best||highest< -12)return null;
-    return {aim:{x:best.q.x-p.x,z:best.q.z-p.z},
+    return {receiver:best.q,
       through:best.forward>12&&best.space>2.8&&best.risk<2.5&&best.range>14,score:highest};
   }
-  function ai(game,p,i,dt,chasers,marks){
+  function ai(game,p,i,dt,chasers,marks,offsideLines){
     const b=game.ball,d=direction(game,p.team),owner=b.owner===null?null:game.players[b.owner];
     const attacking=(owner?.team??(game.passTarget!==null?b.lastTouch:-1))===p.team;
     const wantsSprint=(!attacking&&i===chasers[p.team])||(!owner&&dist(p,b)>14);
@@ -482,7 +502,7 @@
           const option=aiPassChoice(game,p);
           const release=threat<4.2||goalDistance<8||
             (option&&option.score>3&&game.rng()<.30)||game.rng()<.12;
-          if(release&&(!option||!pass(game,p,option.aim,option.through)))
+          if(release&&(!option||!pass(game,p,{},option.through,false,option.receiver)))
             pass(game,p,{x:d,z:-p.z*.05},false);
         }
       }
@@ -500,7 +520,9 @@
       tx=b.x+(owner?owner.vx:b.vx)*.22;tz=b.z+(owner?owner.vz:b.vz)*.22;
       if(owner&&owner.team!==p.team&&dist(p,owner)<1.25&&dist(p,b)<(owner.closeControl?.38:.68)&&p.cooldown<=0&&owner.cooldown<=0){
         const quality=clamp(1+(p.overall-owner.overall)*.025,.55,1.7);
-        if(game.rng()<dt*quality*(p.team===1?1.4*game.difficulty:1)){ownBall(game,i);owner.cooldown=.8;game.stats[p.team].tackles++;}
+        if(game.rng()<dt*quality*(p.team===1?1.4*game.difficulty:1)){
+          ownBall(game,i);owner.cooldown=.8;game.stats[p.team].tackles++;playerStat(game,p).tackles++;
+        }
       }
     }else if(!attacking&&owner&&i===game.defensiveRoles?.covers[p.team]&&!Number.isInteger(marks[i])){
       const dx=-d*52.5-b.x,dz=-b.z,length=Math.hypot(dx,dz)||1;
@@ -511,12 +533,12 @@
       if(attacking&&p.baseX>10){
         const opponent=game.players.filter(q=>q.team!==p.team&&!q.sentOff&&q.index!==0);
         const nearDef=opponent.filter(q=>Math.abs(q.x-p.x)<13).sort((a,b)=>dist(a,p)-dist(b,p))[0];
-        const offset=p.index===9?14:9;
+        const offset=p.role==="DC"?14:9;
         const overlap=nearDef?(p.z-nearDef.z>=0?1:-1)*Math.min(6,Math.max(0,7-Math.abs(p.z-nearDef.z))):0;
         tx=clamp((b.x*d+offset)*d,-46,46);
         tz=clamp(tz+overlap,-29,29);
         // Keep wide options on the touchlines for actual overlapping runs.
-        if(p.index===8||p.index===10)tz=clamp(p.baseZ*d*.82+b.z*.18+overlap,-29,29);
+        if(["EI","ED","MI","MD"].includes(p.role))tz=clamp(p.baseZ*d*.96+b.z*.09+overlap,-29,29);
       }
       if(!attacking&&owner&&owner.team!==p.team&&p.baseX<5){
         // The nearest defender presses; the others screen dangerous runners
@@ -533,6 +555,10 @@
       if(game.tactic==="press"&&p.team===0&&!attacking){tx=tx*.65+b.x*.35;tz=tz*.7+b.z*.3;}
       if(game.tactic==="possession"&&p.team===0&&attacking){tx=p.x*.2+tx*.8;tz*=.8;}
       if(game.tactic==="counter"&&p.team===0&&attacking&&p.baseX>10)tx=clamp(tx+d*8,-47,47);
+      if(attacking&&owner&&p.baseX>10){
+        const limit=Math.max(0,b.x*d,offsideLines[p.team])-.75;
+        tx=Math.min(tx*d,limit)*d;
+      }
     }
     move(p,tx,tz,speed,dt);
   }
@@ -546,7 +572,7 @@
     const keeper=goalKick?game.players.findIndex(p=>p.team===team&&p.index===0&&!p.sentOff):-1;
     const index=keeper>=0?keeper:nearest(game,team,{x,z}),p=game.players[index],b=game.ball;
     const spot={x:clamp(x,-49,49),z:clamp(z,-32,32)};
-    game.setPiece=null;game.wallFlight=null;game.assistWindow=null;game.shotAssist=null;
+    game.setPiece=null;game.directDelivery=null;game.wallFlight=null;game.assistWindow=null;game.shotAssist=null;
     game.passTarget=null;game.passRun=null;game.offsideTarget=null;game.inputBuffer=[null,null];
     game.restart={team,index,kind,...spot,targets:[],settle:.35};game.phase="restart";
     // The whistle stops play before anyone changes position. A dead ball has
@@ -583,6 +609,7 @@
     const taker=game.players[pending.index];
     taker.faceX=direction(game,taker.team);taker.faceZ=0;
     ownBall(game,pending.index);taker.cooldown=.3;
+    if(["Saque de banda","Saque de portería"].includes(pending.kind))game.directDelivery={x:pending.x,z:pending.z};
     game.restart=null;game.phase="playing";
   }
   function ballStep(game,dt,keeperStarts){
@@ -672,6 +699,7 @@
     const b=game.ball,owner=b.owner===null?null:game.players[b.owner];if(owner)game.stats[owner.team].possession+=dt;
     game.teamIntents=[input,game.localTwoPlayer?(input.away||{}):{}];
     const chasers=PVF.roles(game,dt).chasers,marks=defensiveMarks(game,chasers);
+    const offsideLines=[offsideLine(game,0),offsideLine(game,1)];
     const keeperStarts=game.players.flatMap((p,i)=>p.index===0?[[i,{x:p.x,z:p.z}]]:[]);
     for(let i=0;i<game.players.length;i++){
       const p=game.players[i];if(p.sentOff)continue;p.cooldown=Math.max(0,p.cooldown-dt);p.skillCooldown=Math.max(0,p.skillCooldown-dt);
@@ -710,7 +738,7 @@
           p.skillTime=Math.max(0,p.skillTime-dt);p.stamina=clamp(p.stamina-dt*3,0,100);
         }
         if(len>.05)move(p,p.x+x*10,p.z+z*10,speed*Math.min(1,len),dt);else move(p,p.x,p.z,0,dt);
-      }else ai(game,p,i,dt,chasers,marks);
+      }else ai(game,p,i,dt,chasers,marks,offsideLines);
     }
     // Soft collisions keep the ball carrier visible and prevent stacked players.
     for(let i=0;i<game.players.length;i++)for(let j=i+1;j<game.players.length;j++){
@@ -731,12 +759,19 @@
       .sort((a,b)=>b.rating-a.rating||b.goals-a.goals||b.assists-a.assists||b.completed-a.completed||a.team-b.team||a.name.localeCompare(b.name));
     return {players,manOfTheMatch:players[0]||null};
   }
+  function summary(game){
+    const total=game.stats[0].possession+game.stats[1].possession;
+    const home=total?Math.round(game.stats[0].possession/total*100):0;
+    const possession=[home,total?100-home:0];
+    return game.stats.map((stats,index)=>({...stats,possession:possession[index],
+      accuracy:stats.passes?Math.round(stats.completed/stats.passes*100):0,
+      xg:Math.round(stats.xg*100)/100}));
+  }
   function result(game){
     if(game.phase!=="finished")return null;
-    const total=game.stats.reduce((n,s)=>n+s.possession,0)||1;
     const {players,manOfTheMatch}=report(game);
-    return {players,manOfTheMatch,home:game.score[0],away:game.score[1],stats:game.stats.map(s=>({...s,xg:Math.round(s.xg*100)/100,possession:Math.round(s.possession/total*100)})),goals:game.goals.map(e=>({...e})),seconds:game.seconds,
+    return {players,manOfTheMatch,home:game.score[0],away:game.score[1],stats:summary(game),goals:game.goals.map(e=>({...e})),seconds:game.seconds,
       participants:game.participants.map(ids=>ids.slice()),substitutions:game.substitutions.map(s=>({...s}))};
   }
-  return {gameplay:PVF,FIELD,SHAPE,create,step,action,result,report,direction,nearest,random,substitute,setTactic};
+  return {gameplay:PVF,FIELD,SHAPE,create,step,action,result,report,summary,direction,nearest,random,substitute,setTactic};
 });

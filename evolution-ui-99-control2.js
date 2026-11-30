@@ -1,4 +1,4 @@
-/* AURA VISION 10.0 — console lobby, career hub and playable modes. */
+/* AURA VISION 10.2 — console lobby, career hub and playable modes. */
 const AuraEvolution=(()=>{
   "use strict";
   let mode="career",modeOpen=false,recentMode=null,pinnedMode=null,leagueQuery="",clubQuery="",quickHome="barcelona",quickAway="madrid",quickQuery="",quickRivalry=null,draft=null,preview=null,previewFrame=0;
@@ -37,14 +37,14 @@ const AuraEvolution=(()=>{
     }
   }
   const modeCards=[
-    ["career","01","CARRERA MÁNAGER","TU CLUB, TUS REGLAS","Construye tu equipo, negocia fichajes y conquista tu liga.","Liga · Fichajes · Cantera","🏟️"],
-    ["quick","02","PARTIDO RÁPIDO","AL CAMPO DIRECTAMENTE","Elige dos equipos, personaliza el estadio y juega sin compromisos.","11 contra 11 · Dos jugadores","⚡"],
-    ["draft","03","DRAFT XI","ONCE ELECCIONES. UN TROFEO.","Elige 11 futbolistas y pelea en un torneo de cuatro eliminatorias.","Fichajes fantasy · Eliminatorias","🃏"],
-    ["pro","04","CARRERA DE JUGADOR","TU NOMBRE EN LA CAMISETA","Controla a tu futbolista, suma minutos y haz historia.","Tu jugador · Experiencia · Goles","🌟"],
-    ["cup","05","COPAS Y SELECCIONES","EL MUNDO EN JUEGO","Juega octavos, cuartos, semifinales y finales internacionales.","Champions · Libertadores · Mundial","🏆"],
-    ["ultimate","06","ULTIMATE TEAM","TU CLUB. TUS CARTAS.","Colecciona, mejora tu once y juega los eventos especiales.","Mercado · Sobres · Eventos","💎"],
-    ["street","07","CALLE / VOLTA","LA CALLE ES TU ESTADIO","Partidos rápidos de tres contra tres: ritmo, técnica y espectáculo.","3 contra 3 · Fútbol urbano","🔥"],
-    ["dream","08","AURA DREAM / DLS PRO","DE LA ACADEMIA A LA ÉLITE","Crea tu club, ficha estrellas y asciende por ocho divisiones.","Mercado rotativo · Partida guardada","⚽"]
+    ["career","Carrera de mánager","Dirige un club, negocia fichajes y desarrolla tu cantera.","🏟️"],
+    ["quick","Partido rápido","Elige dos equipos y juega 11 contra 11. También hay juego local para dos.","⚡"],
+    ["draft","Draft XI","Elige 11 futbolistas y juega un torneo de cuatro eliminatorias.","🃏"],
+    ["pro","Carrera de jugador","Controla a tu futbolista y mejora sus atributos durante la temporada.","🌟"],
+    ["cup","Copas y selecciones","Juega eliminatorias de club y de selecciones.","🏆"],
+    ["ultimate","Ultimate Team","Arma tu once, abre sobres y compite en eventos de cartas.","💎"],
+    ["street","Calle / Volta","Juega tres contra tres y avanza en el circuito callejero.","🔥"],
+    ["dream","AURA DREAM","Crea tu club, ficha estrellas y asciende por ocho divisiones.","⚽"]
   ];
   const savedFormations=typeof AuraQuickFormations!=="undefined"&&typeof localStorage!=="undefined"
     ?AuraQuickFormations.load(localStorage):{home:"4-3-3",away:"4-3-3"};
@@ -120,51 +120,35 @@ const AuraEvolution=(()=>{
     }catch{} // Browsers with restricted storage still show every mode.
     const ordered=modeCards.slice().sort((a,b)=>Number(b[0]===pinnedMode)-Number(a[0]===pinnedMode));
     return '<section class="aura-mode-library" aria-labelledby="aura-mode-choose">'+
-      '<div class="aura-mode-library-heading"><div><span class="eyebrow">AURA 27 · ELIGE TU MUNDO</span>'+
-      '<h2 id="aura-mode-choose">OCHO MODOS.<br><em>OCHO HISTORIAS.</em></h2></div>'+
-      '<p>Ya no son pestañas mezcladas. Cada modo abre su propio espacio y puedes volver sin perder el equipo que estabas preparando.</p></div>'+
-      '<div class="mode-tabs aura-mode-cards">'+ordered.map(([id,num,title,slogan,description,feature,emoji])=>{
+      '<div class="aura-mode-library-heading"><h2 id="aura-mode-choose">Modos de juego</h2></div>'+
+      '<div class="mode-tabs aura-mode-cards">'+ordered.map(([id,title,description,emoji])=>{
         const pin=pinnedMode===id;
         const status=typeof AuraModeProgress!=="undefined"?AuraModeProgress.progressLabel(id,progress):null;
         return '<article class="aura-mode-tile aura-mode-tile--'+id+'" data-mode-card="'+id+'">'+
           '<button class="aura-mode-launch" data-evo-mode="'+id+'" aria-label="Entrar a '+title+'">'+
-            '<span class="aura-mode-tile-top"><span class="aura-mode-number">'+num+' / 08</span><span class="aura-mode-emoji" aria-hidden="true">'+emoji+'</span></span>'+
-            '<strong>'+title+'</strong><em>'+slogan+'</em><span class="aura-mode-description">'+description+'</span>'+
-            '<span class="aura-mode-feature">'+feature+'</span>'+
-            (status?'<span class="aura-mode-progress" role="status">'+text(status)+'</span>':'')+
-            '<span class="aura-mode-cta">'+(status?'VOLVER AL MODO':'ENTRAR AL MODO')+' <b>↗</b></span>'+
+            '<span class="aura-mode-emoji" aria-hidden="true">'+emoji+'</span><strong>'+title+'</strong>'+
+            '<span class="aura-mode-description">'+description+'</span>'+
+            (status?'<span class="aura-mode-progress">'+text(status)+'</span>':'')+
           '</button><button class="aura-mode-pin" data-evo-pin="'+id+'" aria-pressed="'+pin+'" aria-label="'+(pin?'Quitar de favoritos':'Destacar')+' '+title+'">'+
-            (pin?'★ DESTACADO':'☆ DESTACAR')+'</button></article>';
+            (pin?'★':'☆')+'</button></article>';
       }).join('')+'</div></section>';
   }
   function modeHeader(){
-    const [id,num,title,slogan,description,feature,emoji]=modeMeta(mode);
-    return '<div class="aura-mode-breadcrumb"><button class="aura-mode-back" data-evo="mode-back">← TODOS LOS MODOS</button>'+
-      '<span>AURA 27 / '+num+' / '+title+'</span></div>'+
-      '<header class="aura-mode-detail-header aura-mode-detail-header--'+id+'"><div>'+
-      '<span class="eyebrow">MODO '+num+' · '+title+'</span><h1>'+slogan+'</h1>'+
-      '<p>'+description+'</p><span class="aura-mode-feature">'+feature+'</span></div>'+
-      '<span class="aura-mode-detail-symbol" aria-hidden="true">'+emoji+'</span></header>';
+    const [id,title,description,emoji]=modeMeta(mode);
+    return '<div class="aura-mode-breadcrumb"><button class="aura-mode-back" data-evo="mode-back">Todos los modos</button></div>'+
+      '<header class="aura-mode-detail-header aura-mode-detail-header--'+id+'"><div><h1>'+title+'</h1>'+
+      '<p>'+description+'</p></div><span class="aura-mode-detail-symbol" aria-hidden="true">'+emoji+'</span></header>';
   }
   function modeHub(){
-    const stats=World.getStats(),loaded=World.isLoaded(),recent=recentMode&&modeMeta(recentMode);
-    return '<div class="season-intro"><span>AURA VISION 10.0 <b>/ CINE · NUEVA TEMPORADA</b></span>'+
-      '<button data-evo="controls" class="club-controls-link">Controles y cómo jugar <span>→</span></button></div>'+
-      '<section class="aura-mode-home-hero"><div class="aura-mode-home-mesh" aria-hidden="true"></div>'+
-      '<span class="eyebrow">AURA VISION 10.0 · UN JUEGO · OCHO EXPERIENCIAS</span>'+
-      '<h1>ELIGE CÓMO<br><em>HACER HISTORIA.</em></h1>'+
-      '<p>Carrera, partidos, Draft, copas, fútbol callejero y Ultimate Team. Entra en cada uno desde su propia pantalla. Puedes iniciar nueva carrera entrando en Carrera Mánager.</p>'+
-      '<div class="aura-mode-home-actions"><button class="btn primary" data-evo="events-open">EVENTOS ACTUALES UT →</button>'+
-      '<button class="btn" data-evo="hero-start">EXPLORAR MODOS ↓</button>'+
-      (recent?'<button class="btn" data-evo="mode-resume">↗ VOLVER A '+recent[2]+'</button>':'')+
-      '<button class="btn" data-evo="skill-open">🎯 CENTRO DE ENTRENAMIENTO</button></div>'+
-      '<div class="aura60-live-strip"><div><span>EN ULTIMATE TEAM</span><strong>EVENTOS ACTUALES. TUS COLORES.</strong></div><div class="aura60-event-shortcuts"><button data-evo="magia-open">✧ MAGIA</button><button data-evo="barcelona-open">🔵🔴 BARÇA</button><button data-evo="muralla-open">◈ MURALLA</button><button data-evo="flashback-open">✦ FLASHBACK</button></div></div>'+
-      '<div class="aura-mode-home-metrics"><span><strong>08</strong> MODOS</span>'+
-      '<span><strong>'+(loaded?Number(stats.clubs||0).toLocaleString("es-ES"):'11×11')+'</strong> CLUBES O JUGADORES</span>'+
-      '<span><strong>3D</strong> PARTIDOS JUGABLES</span></div></section>'+dreamEntrance()+modeTabs();
-  }
-  function dreamEntrance(){
-    return '<button type="button" class="aura-dream-entry" data-dream-open><div><span class="eyebrow">NUEVO MODO DENTRO DE AURA</span><strong>AURA DREAM / DLS PRO</strong><p>Empieza desde abajo, ficha estrellas, renueva el mercado después de cada partido y asciende hasta la élite. Tu equipo se guarda en este modo.</p></div><span class="dream-launch">ENTRAR A DREAM →</span></button>';
+    const recent=recentMode&&modeMeta(recentMode);
+    return '<section class="aura-mode-home-hero">'+
+      '<span class="eyebrow">VISION 10.2</span><h1>AURA <em>27</em></h1>'+
+      '<div class="aura-mode-home-actions"><button class="btn primary" data-evo-mode="quick">Jugar partido rápido</button>'+
+      (recent&&recent[0]!=="quick"?'<button class="btn" data-evo="mode-resume">Retomar '+recent[1]+'</button>':'')+
+      '<button class="btn" data-evo="hero-start">Ver modos</button></div></section>'+
+      '<div class="aura-home-shortcuts"><button class="btn" data-evo="events-open">Eventos de Ultimate Team</button>'+
+      '<button class="btn" data-evo="skill-open">Entrenamiento</button>'+
+      '<button class="btn" data-evo="controls">Controles</button></div>'+modeTabs();
   }
   function leagueControls(){
     const definition=Competitions.getDefinition(selectedCompetition),featured=Competitions.definitions.filter(c=>c.id==="laliga"||c.id==="exhibition"||["Premier League","Bundesliga","Serie A Enilive","Ligue 1 McDonalds"].includes(c.name)).slice(0,7);
@@ -177,7 +161,7 @@ const AuraEvolution=(()=>{
   }
   function careerPicker(){
     const def=Competitions.getDefinition(selectedCompetition),entrants=def.clubIds.map(getClub),club=getClub(selected),found=entrants.filter(c=>normal(c.name+" "+c.city).includes(normal(clubQuery)));
-    return leagueControls()+'<div class="club-selection"><div class="club-list-pane"><div class="selection-heading"><div><span class="eyebrow">02 / TU PRÓXIMO CAPÍTULO</span><h2>ELIGE TU DESTINO</h2></div><label class="sr-only" for="evo-club-search">Buscar club</label><input id="evo-club-search" type="search" value="'+text(clubQuery)+'" placeholder="Buscar club…"></div><div class="club-picker" id="evo-clubs">'+clubCards(found)+'</div></div><aside class="club-preview" style="--club-accent:'+AuraGraphics.kit(club)[0]+'"><span class="eyebrow">TU NUEVA HISTORIA</span>'+badge(club,85)+'<h2>'+text(club.name)+'</h2><p>'+text(club.city)+'</p>'+rosterStatus(club)+'<div class="club-metrics"><div><strong>'+club.rating+'</strong><span>GRL del club</span></div><div><strong>'+compact(club.budget)+'</strong><span>Presupuesto de juego</span></div></div><div class="club-objective"><span>EL RETO</span><p>'+getObjective(club)+'</p></div><button class="btn club-roster-link" data-evo="view-roster" data-club="'+text(club.id)+'">Ver plantilla →</button><button class="btn primary" data-action="start">Iniciar nueva carrera <span>→</span></button><small>Carrera por sesión · comienza de cero al recargar</small></aside></div><p class="catalog-note">'+catalogNote()+'</p>';
+    return leagueControls()+'<div class="club-selection"><div class="club-list-pane"><div class="selection-heading"><div><span class="eyebrow">02 / TU PRÓXIMO CAPÍTULO</span><h2>ELIGE TU DESTINO</h2></div><label class="sr-only" for="evo-club-search">Buscar club</label><input id="evo-club-search" type="search" value="'+text(clubQuery)+'" placeholder="Buscar club…"></div><div class="club-picker" id="evo-clubs">'+clubCards(found)+'</div></div><aside class="club-preview" style="--club-accent:'+AuraGraphics.kit(club)[0]+'"><span class="eyebrow">TU NUEVA HISTORIA</span>'+badge(club,85)+'<h2>'+text(club.name)+'</h2><p>'+text(club.city)+'</p>'+rosterStatus(club)+'<div class="club-metrics"><div><strong>'+club.rating+'</strong><span>GRL del club</span></div><div><strong>'+compact(club.budget)+'</strong><span>Presupuesto de juego</span></div></div><div class="club-objective"><span>EL RETO</span><p>'+getObjective(club)+'</p></div><button class="btn club-roster-link" data-evo="view-roster" data-club="'+text(club.id)+'">Ver plantilla →</button><button class="btn primary" data-action="start">Iniciar nueva carrera <span>→</span></button><small>Guardado automático en este navegador</small></aside></div><p class="catalog-note">'+catalogNote()+'</p>';
   }
   function catalogNote(){const s=World.getStats();return World.isLoaded()?s.players.toLocaleString("es-ES")+' futbolistas · '+s.clubs+' clubes · '+s.leagues+' ligas del catálogo. Afiliaciones de referencia, medias y presupuestos de videojuego.':'1.248 identidades reales incluidas. '+(World.getError()?'Catálogo ampliado no disponible.':'Cargando catálogo ampliado…')+' Medias y presupuestos de videojuego.';}
   function getObjective(c){return c.rating>=85?"La cima se defiende cada jornada. Compite por el título.":c.rating>=79?"Haz crecer el proyecto y pelea por la parte alta de la tabla.":"Construye un once sólido. Cada punto cuenta.";}
@@ -413,7 +397,7 @@ const AuraEvolution=(()=>{
   function recentForm(){return state.history.slice(0,5).reverse().map(h=>'<span class="form-result '+(h.g1>h.g2?'win':h.g1===h.g2?'draw':'loss')+'">'+(h.g1>h.g2?'G':h.g1===h.g2?'E':'P')+'</span>').join("")||'<span class="muted-text">Tu temporada empieza aquí</span>';}
   function dashboard(){
     const c=myClub(),fixture=AuraContinental.next(state),op=fixture?getClub(fixture.home===state.club?fixture.away:fixture.home):null,sheet=AuraSquad.ensure(state),stars=AuraSquad.players(state).slice().sort((a,b)=>b.overall-a.overall).slice(0,3),row=seasonTable().find(x=>x.id===state.club),date=new Date(Date.UTC(state.season,7,15+state.round*7));
-    return '<div class="career-season-strip"><span>TU CLUB <b>/ AURA VISION 10.0</b></span><span>'+state.round+' DE '+totalRounds()+' JORNADAS<progress max="'+totalRounds()+'" value="'+state.round+'" aria-label="Avance de temporada"></progress></span></div><div class="career-topline"><div class="career-club-title">'+badge(c,44)+'<div><span class="eyebrow">TU CARRERA · '+state.season+'/'+String(state.season+1).slice(2)+'</span><h1>'+text(c.name)+'</h1></div></div><div class="career-date"><span>'+date.toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"})+'</span><small>Calendario de tu carrera</small></div></div><div class="career-hub"><section class="next-match-card"><div class="match-card-top"><span class="live-indicator"></span><span>'+text(fixture?.label||competitionName())+'</span><b>'+text(fixture?.phaseLabel||'TEMPORADA COMPLETADA')+'</b></div>'+(op?'<div class="next-match-title"><span>EL SIGUIENTE RETO</span><h2>EL PARTIDO<br><em>ES TUYO.</em></h2></div><div class="fixture-teams"><div>'+badge(getClub(fixture.home),55)+'<strong>'+text(getClub(fixture.home).name)+'</strong><small>LOCAL</small></div><span>VS</span><div>'+badge(getClub(fixture.away),55)+'<strong>'+text(getClub(fixture.away).name)+'</strong><small>VISITANTE</small></div></div><div class="next-match-buttons"><button class="btn primary" data-evo="career-play">Jugar partido 3D <span>→</span></button><button class="btn" data-action="play">Simular jornada →</button></div>':'<div class="next-match-title"><span>TEMPORADA COMPLETADA</span><h2>UNA HISTORIA<br><em>PARA RECORDAR.</em></h2><p>Posición final: '+rank()+'º · '+(state.wins*3+state.draws)+' puntos</p><button class="btn primary" data-action="play">Cerrar temporada →</button></div>')+'</section><aside class="career-summary"><div class="hub-stats"><div><span>POSICIÓN</span><strong>'+rank()+'<small>º</small></strong><p>'+row.pts+' puntos en '+row.p+' jornadas</p></div><div><span>PRESUPUESTO</span><strong>'+compact(state.budget)+'</strong><p>Disponible para fichajes</p></div><div><span>TU ONCE</span><strong>'+overall(state.club)+'<small> GRL</small></strong><p>'+sheet.formation+' · '+AuraSquad.players(state).length+' titulares</p></div><div><span>ÚLTIMOS PARTIDOS</span><div class="recent-form">'+recentForm()+'</div><p>'+state.wins+'G · '+state.draws+'E · '+state.losses+'P</p></div></div><div class="hub-tactics"><label for="evo-tactic">Identidad de juego<select id="evo-tactic">'+[["balanced","Equilibrado"],["possession","Posesión"],["press","Presión alta"],["counter","Contraataque"]].map(([id,label])=>'<option value="'+id+'" '+((state.tactic||"balanced")===id?'selected':'')+'>'+label+'</option>').join("")+'</select></label><p>Define los movimientos de tus compañeros en los partidos 3D.</p><button class="btn small" data-nav="squad">Ajustar once y formación →</button></div></aside></div>'+AuraContinental.summary()+AuraProgressionUI.boardSummary()+scheduleStrip()+'<div class="hub-links">'+[["squad","01","PLANTILLA","Tu talento, en su sitio."],["market","02","MERCADO","Una llamada lo cambia todo."],["academy","03","DESARROLLO","El futuro empieza en casa."],["calendar","04","CALENDARIO","Cada jornada, un nuevo reto."]].map(([id,num,title,desc])=>'<button data-nav="'+id+'"><span>'+num+'</span><h3>'+title+'</h3><p>'+desc+'</p><b>→</b></button>').join("")+'</div><div class="hub-bottom"><section class="card hub-table"><div class="panel-title"><h3>LA LUCHA POR LA CIMA</h3><button class="btn small" data-nav="table">Ver tabla →</button></div>'+tableHtml(7)+'</section><section class="club-news"><div class="panel-title"><h3>DENTRO DEL CLUB</h3><span>ACTUALIDAD</span></div>'+state.news.slice(0,4).map((n,i)=>'<article><span>0'+(i+1)+'</span><p>'+text(n)+'</p></article>').join("")+'<div class="hub-stars">'+stars.map(p=>'<span><b>'+p.overall+'</b>'+text(p.name)+'</span>').join("")+'</div></section></div><div class="career-footer-actions"><span>Carrera por sesión · resultados y movimientos reales dentro de tu partida</span><button class="btn small" data-action="new">Iniciar nueva carrera</button></div>';
+    return '<div class="career-season-strip"><span>TU CLUB <b>/ AURA VISION 10.2</b></span><span>'+state.round+' DE '+totalRounds()+' JORNADAS<progress max="'+totalRounds()+'" value="'+state.round+'" aria-label="Avance de temporada"></progress></span></div><div class="career-topline"><div class="career-club-title">'+badge(c,44)+'<div><span class="eyebrow">TU CARRERA · '+state.season+'/'+String(state.season+1).slice(2)+'</span><h1>'+text(c.name)+'</h1></div></div><div class="career-date"><span>'+date.toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"})+'</span><small>Calendario de tu carrera</small></div></div><div class="career-hub"><section class="next-match-card"><div class="match-card-top"><span class="live-indicator"></span><span>'+text(fixture?.label||competitionName())+'</span><b>'+text(fixture?.phaseLabel||'TEMPORADA COMPLETADA')+'</b></div>'+(op?'<div class="next-match-title"><span>EL SIGUIENTE RETO</span><h2>EL PARTIDO<br><em>ES TUYO.</em></h2></div><div class="fixture-teams"><div>'+badge(getClub(fixture.home),55)+'<strong>'+text(getClub(fixture.home).name)+'</strong><small>LOCAL</small></div><span>VS</span><div>'+badge(getClub(fixture.away),55)+'<strong>'+text(getClub(fixture.away).name)+'</strong><small>VISITANTE</small></div></div><div class="next-match-buttons"><button class="btn primary" data-evo="career-play">Jugar partido 3D <span>→</span></button><button class="btn" data-action="play">Simular jornada →</button></div>':'<div class="next-match-title"><span>TEMPORADA COMPLETADA</span><h2>UNA HISTORIA<br><em>PARA RECORDAR.</em></h2><p>Posición final: '+rank()+'º · '+(state.wins*3+state.draws)+' puntos</p><button class="btn primary" data-action="play">Cerrar temporada →</button></div>')+'</section><aside class="career-summary"><div class="hub-stats"><div><span>POSICIÓN</span><strong>'+rank()+'<small>º</small></strong><p>'+row.pts+' puntos en '+row.p+' jornadas</p></div><div><span>PRESUPUESTO</span><strong>'+compact(state.budget)+'</strong><p>Disponible para fichajes</p></div><div><span>TU ONCE</span><strong>'+overall(state.club)+'<small> GRL</small></strong><p>'+sheet.formation+' · '+AuraSquad.players(state).length+' titulares</p></div><div><span>ÚLTIMOS PARTIDOS</span><div class="recent-form">'+recentForm()+'</div><p>'+state.wins+'G · '+state.draws+'E · '+state.losses+'P</p></div></div><div class="hub-tactics"><label for="evo-tactic">Identidad de juego<select id="evo-tactic">'+[["balanced","Equilibrado"],["possession","Posesión"],["press","Presión alta"],["counter","Contraataque"]].map(([id,label])=>'<option value="'+id+'" '+((state.tactic||"balanced")===id?'selected':'')+'>'+label+'</option>').join("")+'</select></label><p>Define los movimientos de tus compañeros en los partidos 3D.</p><button class="btn small" data-nav="squad">Ajustar once y formación →</button></div></aside></div>'+AuraContinental.summary()+AuraProgressionUI.boardSummary()+scheduleStrip()+'<div class="hub-links">'+[["squad","01","PLANTILLA","Tu talento, en su sitio."],["market","02","MERCADO","Una llamada lo cambia todo."],["academy","03","DESARROLLO","El futuro empieza en casa."],["calendar","04","CALENDARIO","Cada jornada, un nuevo reto."]].map(([id,num,title,desc])=>'<button data-nav="'+id+'"><span>'+num+'</span><h3>'+title+'</h3><p>'+desc+'</p><b>→</b></button>').join("")+'</div><div class="hub-bottom"><section class="card hub-table"><div class="panel-title"><h3>LA LUCHA POR LA CIMA</h3><button class="btn small" data-nav="table">Ver tabla →</button></div>'+tableHtml(7)+'</section><section class="club-news"><div class="panel-title"><h3>DENTRO DEL CLUB</h3><span>ACTUALIDAD</span></div>'+state.news.slice(0,4).map((n,i)=>'<article><span>0'+(i+1)+'</span><p>'+text(n)+'</p></article>').join("")+'<div class="hub-stars">'+stars.map(p=>'<span><b>'+p.overall+'</b>'+text(p.name)+'</span>').join("")+'</div></section></div><div class="career-footer-actions"><span>Tu progreso se guarda en este navegador</span><button class="btn small" data-action="new">Iniciar nueva carrera</button></div>';
   }
   function playCareer(){
     if(!state)return;AuraContinental.settleSpectators(state);const fixture=AuraContinental.next(state);if(!fixture){AuraContinental.advance();return;}
@@ -610,7 +594,7 @@ const AuraEvolution=(()=>{
     if(e.target.id==="quick-away-formation"&&availableQuickFormations().includes(e.target.value)){
       quickAwayFormation=e.target.value;persistQuickFormations();render();
     }
-    if(e.target.id==="evo-tactic"&&state){state.tactic=e.target.value;notify("Identidad de juego actualizada");}
+    if(e.target.id==="evo-tactic"&&state){state.tactic=e.target.value;save();notify("Identidad de juego actualizada");}
   }
   return {welcome,dashboard,badge,handleClick,input,change,afterRender,stopPreview,playCareer,pool,setMode:name=>{
     if(name==="dream"){if(typeof AuraDream!=="undefined")AuraDream.open();return;}

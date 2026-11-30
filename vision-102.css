@@ -1,0 +1,92 @@
+body.aura-mobile-entry #app .aura-mode-home-hero {
+  min-height: clamp(300px, 41vw, 490px);
+  justify-content: center;
+  padding: clamp(22px, 5vw, 66px);
+  border: 1px solid #6886af65;
+  background: linear-gradient(90deg, #080e20f5 0%, #0b1629c4 37%, #0b162928 81%),
+    url('./assets/cover/aura-102.webp') 57% 56% / cover no-repeat #192b45 !important;
+}
+
+.aura-mode-home-hero::before { display: none; }
+.aura-mode-home-hero > .eyebrow { font-size: 0.875rem; color: #a8eaff; }
+.aura-mode-home-hero h1 { font-size: clamp(4rem, 11vw, 9rem); margin: 12px 0; }
+.aura-mode-home-hero h1 em { color: #99eeff !important; }
+.aura-mode-home-actions { margin-top: 13px; }
+.aura-mode-home-actions .btn, .aura-home-shortcuts .btn { font-size: 0.9rem; min-height: 44px; }
+.aura-mode-home-actions .btn:not(.primary) { background: #102038e8; }
+
+.aura-home-shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0 0;
+}
+.aura-home-shortcuts .btn { background: #142039; }
+
+.aura-mode-library-heading h2 { font-size: clamp(1.8rem, 4vw, 2.7rem); }
+.aura-mode-cards.mode-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.aura-mode-cards .aura-mode-tile { min-height: 0; }
+.aura-mode-cards .aura-mode-tile::after { display: none; }
+.aura-mode-cards .aura-mode-launch {
+  gap: 9px;
+  height: 100%;
+  min-height: 174px;
+  padding: 15px 17px 18px;
+}
+.aura-mode-cards .aura-mode-emoji { font-size: 1.55rem; }
+.aura-mode-cards .aura-mode-launch > strong { font-size: 1.65rem; }
+.aura-mode-cards .aura-mode-description { font-size: 0.9rem; line-height: 1.45; }
+.aura-mode-cards .aura-mode-progress { margin-top: auto; font-size: 0.84rem; }
+.aura-mode-cards .aura-mode-pin {
+  top: 6px;
+  right: 6px;
+  bottom: auto;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid transparent;
+  background: transparent !important;
+  font-size: 1.2rem;
+}
+.aura-mode-cards .aura-mode-pin:hover,
+.aura-mode-cards .aura-mode-pin[aria-pressed="true"] { border-color: var(--mode-accent); }
+.aura-mode-detail-header h1 { font-size: clamp(2rem, 6vw, 4.15rem); }
+.aura-mode-detail-header p { font-size: 1rem; margin: 0; }
+
+#career-save-status { display: block; color: #b8c9e5; font-size: 0.875rem; margin: 0 0 8px; }
+.header-profile:empty { display: none; }
+.resume-career #career-save-status { margin: 5px 0 0; }
+.resume-career .btn { min-height: 44px; font-size: 0.875rem; }
+
+.ut-filters .ut-affordable {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-size: 0.875rem;
+}
+.ut-filters .ut-affordable input { width: 1.1rem; height: 1.1rem; margin: 0; }
+
+.arena-break-summary {
+  width: min(340px, 88vw);
+  padding: 12px 18px;
+  border: 1px solid #74aaf692;
+  border-radius: 14px;
+  background: #101c33f5;
+}
+.arena-break-summary .result-stats { width: 100%; margin: 8px 0 0; }
+.arena-break-summary .result-stats span { font-size: 0.875rem; }
+.pause-card .result-stats { margin: 0 0 14px; }
+
+@media (max-width: 960px) {
+  .aura-mode-cards.mode-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 620px) {
+  .aura-mode-cards.mode-tabs { grid-template-columns: minmax(0, 1fr); }
+  body.aura-mobile-entry #app .aura-mode-home-hero {
+    background: linear-gradient(90deg, #080e20e8 0%, #0b162990 62%, #0b162945 100%),
+      url('./assets/cover/aura-102.webp') 60% 54% / cover no-repeat #192b45 !important;
+  }
+  .aura-mode-cards .aura-mode-launch { min-height: 0; }
+}

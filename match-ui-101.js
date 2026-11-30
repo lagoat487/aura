@@ -190,9 +190,15 @@ const AuraArena=(()=>{
           '</tbody></table></div><p class="save-info">Notas orientativas de 4,5 a 10 según acciones registradas. Incluye a los jugadores sustituidos.</p>'+
         '<button class="btn primary" data-arena="report-back">← Volver '+(s.done?'al resultado':'a la pausa')+'</button></div>';
     }
+    function teamStats(stats, rows){
+      return '<div class="result-stats">'+rows.map(([label,key,suffix=""])=>(
+        '<div><b>'+stats[0][key]+suffix+'</b><span>'+label+'</span><b>'+stats[1][key]+suffix+'</b></div>'
+      )).join("")+'</div>';
+    }
+    const overview=[["Posesión","possession","%"],["Tiros a puerta","onTarget"],["Precisión de pase","accuracy","%"]];
     function pause(){
       if(s.done||s.renderFailed)return;if(s.inspect){find('arena-camera-label').textContent=cameraNames[settings.camera];s.cameraNotice=performance.now()+2200;}s.inspect=false;game.inputBuffer=[null,null];game.paused=!game.paused;s.keys.clear();touchPointers.clear();releaseStick();s.touchSprint=false;s.touchHolds.clear();s.awayCharging=null;s.charging=null;find("arena-power").hidden=true;layer.hidden=!game.paused;
-      if(game.paused)layer.innerHTML='<div class="pause-card"><span class="eyebrow">RESPIRA. REPLANTEA. VUELVE.</span><h2>EL PARTIDO<br>ES TUYO.</h2><p>'+escape(home.name)+' <b>'+game.score[0]+' — '+game.score[1]+'</b> '+escape(away.name)+'</p><button class="btn primary" data-arena="resume">Seguir jugando →</button><button class="btn" data-arena="plan">Tácticas y sustituciones →</button><button class="btn" data-arena="report">⭐ Estadísticas de jugadores →</button><button class="btn" data-arena="inspect">Ver jugador en primer plano</button><button class="btn" data-arena="camera">Cambiar cámara</button><button class="btn subtle" data-arena="exit">Salir sin resultado</button></div>';
+      if(game.paused)layer.innerHTML='<div class="pause-card"><span class="eyebrow">PAUSA</span><h2>Marcador y estadísticas</h2><p>'+escape(home.name)+' <b>'+game.score[0]+' — '+game.score[1]+'</b> '+escape(away.name)+'</p>'+teamStats(AuraMatch.summary(game),overview)+'<button class="btn primary" data-arena="resume">Seguir jugando</button><button class="btn" data-arena="plan">Tácticas y sustituciones →</button><button class="btn" data-arena="report">⭐ Estadísticas de jugadores →</button><button class="btn" data-arena="inspect">Ver jugador en primer plano</button><button class="btn" data-arena="camera">Cambiar cámara</button><button class="btn subtle" data-arena="exit">Salir sin resultado</button></div>';
       if(!game.paused)ensureAudio();node.focus();
     }
     function matchPlan(message="",focus=true){
@@ -210,7 +216,11 @@ const AuraArena=(()=>{
     function finish(){
       if(s.done)return;s.done=true;const result=AuraMatch.result(game);s.result=result;
       find("arena-banner").classList.remove("visible");layer.hidden=false;
-      layer.innerHTML='<div class="match-result"><span class="eyebrow">FINAL DEL PARTIDO · AURA CLUB EDITION</span><div class="result-teams"><div>'+AuraEvolution.badge(home,80)+'<h3>'+escape(home.name)+'</h3></div><strong>'+result.home+' <i>—</i> '+result.away+'</strong><div>'+AuraEvolution.badge(away,80)+'<h3>'+escape(away.name)+'</h3></div></div><p class="result-outcome">'+(result.home===result.away?"Hasta el último minuto.":result.home>result.away?"Una victoria para recordar.":"El próximo capítulo empieza ahora.")+'</p><div class="result-stats">'+[["Posesión","possession","%"],["Tiros","shots",""],["A puerta","onTarget",""],["Faltas","fouls",""],["Amarillas","yellows",""],["Rojas","reds",""],["Paradas","saves",""],["Desvíos del portero","parries",""],["Pases completados","completed",""],["Pases clave","keyPasses",""],["Remates bloqueados","blockedShots",""],["Goles esperados","xg",""]].map(([label,key,suffix])=>'<div><b>'+result.stats[0][key]+suffix+'</b><span>'+label+'</span><b>'+result.stats[1][key]+suffix+'</b></div>').join("")+'</div><div class="result-goals">'+result.goals.map(g=>'<span>'+g.minute+'′ '+escape(g.name)+(g.assist?' · Asistencia: '+escape(g.assist):'')+'</span>').join("")+'</div>'+
+      layer.innerHTML='<div class="match-result"><span class="eyebrow">FINAL DEL PARTIDO</span><div class="result-teams"><div>'+AuraEvolution.badge(home,80)+'<h3>'+escape(home.name)+'</h3></div><strong>'+result.home+' <i>—</i> '+result.away+'</strong><div>'+AuraEvolution.badge(away,80)+'<h3>'+escape(away.name)+'</h3></div></div>'+teamStats(result.stats,[
+        ...overview,["Tiros totales","shots"],["Pases completados","completed"],["Pases clave","keyPasses"],
+        ["Paradas","saves"],["Desvíos del portero","parries"],["Remates bloqueados","blockedShots"],
+        ["Faltas","fouls"],["Amarillas","yellows"],["Rojas","reds"],["Goles esperados","xg"]
+      ])+'<div class="result-goals">'+result.goals.map(g=>'<span>'+g.minute+'′ '+escape(g.name)+(g.assist?' · Asistencia: '+escape(g.assist):'')+'</span>').join("")+'</div>'+
         (result.manOfTheMatch?'<div class="match-mvp"><span>⭐ JUGADOR DEL PARTIDO</span><strong>'+escape(result.manOfTheMatch.name)+'</strong><small>'+escape((result.manOfTheMatch.team===0?home:away).name)+' · '+result.manOfTheMatch.rating.toFixed(1)+'/10</small></div>':'')+
         '<button class="btn" data-arena="report">Ver calificaciones de todos →</button><button class="btn primary" data-arena="complete">'+(options.career?"Registrar resultado y volver a carrera":"Volver al menú")+' →</button></div>';
       sound("whistle");node.querySelector('[data-arena="complete"]').focus();
@@ -280,7 +290,7 @@ const AuraArena=(()=>{
       if(a==='inspect'){if(graphics.fallback){layer.innerHTML='<div class="pause-card"><h2>PRIMER PLANO 3D</h2><p>El modo compatible permite jugar, pero no ofrece el detalle del modelo 3D. El primer plano está disponible cuando se activa la aceleración gráfica.</p><button class="btn primary" data-arena="resume">Volver al partido</button><button class="btn" data-arena="exit">Volver al menú</button></div>';return;}s.inspect=true;game.paused=true;s.keys.clear();s.replay=null;find('arena-replay').hidden=true;layer.hidden=true;find('arena-camera-label').textContent='JUGADOR 3D · P PARA VOLVER';find('arena-camera-label').classList.add('visible');s.cameraNotice=Infinity;}
       if(a==='retry-render'){try{graphics.retry?.();s.renderFailed=false;game.paused=true;pause();}catch{}}
       if(a==="skip-replay")skipReplay();if(a==="complete")dispose(true);
-      if(a==="exit"){game.paused=true;s.keys.clear();layer.hidden=false;layer.innerHTML='<div class="pause-card"><span class="eyebrow">SALIR DEL PARTIDO</span><h2>¿VOLVER AL MENÚ?</h2><p>Este partido no contará en la carrera.</p><button class="btn primary" data-arena="resume">Seguir jugando</button><button class="btn danger" data-arena="confirm-exit">Salir sin resultado</button></div>';}
+      if(a==="exit"){game.paused=true;s.keys.clear();layer.hidden=false;layer.innerHTML='<div class="pause-card"><span class="eyebrow">SALIR DEL PARTIDO</span><h2>¿VOLVER AL MENÚ?</h2><p>El partido se cerrará sin registrar el resultado.</p><button class="btn primary" data-arena="resume">Seguir jugando</button><button class="btn danger" data-arena="confirm-exit">Salir sin resultado</button></div>';}
       if(a==="confirm-exit")dispose(false);
     });
     node.addEventListener("change",e=>{if(e.target.id==='plan-out'&&game.paused&&!s.done){s.planOut=Number(e.target.value);matchPlan('',false);find('plan-out')?.focus();}});
@@ -337,8 +347,9 @@ const AuraArena=(()=>{
        const banner=find("arena-banner"),phase=game.phase;banner.dataset.phase=phase;
       banner.classList.toggle("visible",!s.replay&&!s.inspect&&["goal","halftime","kickoff"].includes(phase));
       if(phase==="goal"){const g=game.goals.at(-1);banner.innerHTML='<small>'+escape(g?.name)+'</small><strong>GOOOL.</strong>';}
-      if(phase==="halftime")banner.innerHTML='<small>CAMBIO DE CAMPO</small><strong>DESCANSO.</strong>';
+      if(phase==="halftime"&&s.hudPhase!==phase)banner.innerHTML='<div class="arena-break-summary"><small>ENTRETIEMPO</small><strong>'+game.score.join(" – ")+'</strong>'+teamStats(AuraMatch.summary(game),overview)+'</div>';
       if(phase==="kickoff")banner.innerHTML='<small>'+escape(home.name)+' × '+escape(away.name)+'</small><strong>A JUGAR.</strong>';
+      s.hudPhase=phase;
       const ev=game.events.at(-1);if(ev&&ev!==s.lastEvent){s.lastEvent=ev;find("arena-comment").textContent=ev.text;if(['goal','shot','woodwork','save'].includes(ev.type))sound(ev.type);}
       if(s.charging!==null)find("arena-power").querySelector("i").style.width=Math.min(100,(now-s.charging)/9.6+20)+"%";
       radarCtx.clearRect(0,0,180,115);radarCtx.fillStyle="#101d309c";radarCtx.fillRect(0,0,180,115);radarCtx.strokeStyle="#c1d8e654";radarCtx.lineWidth=1;radarCtx.strokeRect(5,5,170,105);radarCtx.beginPath();radarCtx.moveTo(90,5);radarCtx.lineTo(90,110);radarCtx.arc(90,57.5,13,0,Math.PI*2);radarCtx.stroke();

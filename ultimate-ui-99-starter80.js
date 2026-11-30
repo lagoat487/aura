@@ -10,14 +10,19 @@ const AuraUTUI=(()=>{
   const allFormations=new Set(Object.keys(AuraSquad.formations));
   function restoreSaved(){
     const restored=AuraUTSave.load(typeof localStorage==='undefined'?null:localStorage,allFormations);
-    return restored.snapshot?{club:restored.snapshot.club,tab:restored.snapshot.tab,matchToken:restored.snapshot.matchToken}:null;
+    return restored.snapshot?{club:restored.snapshot.club,tab:restored.snapshot.tab,matchToken:restored.snapshot.matchToken,recovered:restored.recovered}:null;
   }
   function persistClub(){
     if(!club)return false;
-    return AuraUTSave.save(typeof localStorage==='undefined'?null:localStorage,{version:2,club,tab,matchToken},allFormations);
+    let saved=false;
+    try{saved=AuraUTSave.save(localStorage,{version:2,club,tab,matchToken},allFormations);}catch{}
+    utSaveStatus=saved?'':'No se pudo guardar Ultimate Team. Puedes descargar un respaldo desde la pestaña Respaldo.';
+    return saved;
   }
   const restored=restoreSaved();
   let club=restored?.club||null,tab=restored?.tab||'home',pickerSlot=0,marketQuery='',clubQuery='',position='all',marketMin=0,marketMax=0,marketOrder='price',packIndex=0,matchToken=restored?.matchToken||0,playMode='battles',sbcType='silver',sbcSelection=new Set(),cachedPool=null,signature='';
+  let affordableOnly=false,clubOrder='overall',clubSubset='all';
+  let utSaveStatus=restored?.recovered?'Se recuperó tu copia anterior de Ultimate Team.':'';
   let adminPending=false,adminLoading=null,promotionFeed=null,promotionFetchedAt=0,promotionSignature='',pendingDiscard=null,starterStatus='';
   function adminApi(){
     if(typeof AuraAdminLocal!=='undefined')return Promise.resolve(AuraAdminLocal);
@@ -58,12 +63,20 @@ const AuraUTUI=(()=>{
   function play(){return title('JUGAR / CONTRA LA IA','DEMUESTRA LO QUE TIENES.','Los partidos se disputan en el campo. Abandonar no entrega monedas ni puntos.')+'<div class="ut-play-tabs"><button class="btn '+(playMode==='battles'?'primary':'')+'" data-ut-mode="battles">Squad Battles</button><button class="btn '+(playMode==='divisions'?'primary':'')+'" data-ut-mode="divisions">Divisiones contra IA</button></div>'+(playMode==='divisions'?'<section class="ut-division"><span>DIVISIÓN</span><strong>'+club.division+'</strong><p>'+(club.division===1?'División máxima alcanzada. '+club.divisionPoints+' puntos en División 1.':club.divisionPoints+' / 9 puntos para ascender.')+' Victoria 3 puntos, empate 1.</p><button class="btn primary" data-ut="play" data-opponent="'+['madrid','liverpool','city','barcelona'][club.played%4]+'">Jugar partido de división →</button></section>':'<div class="ut-battle-bar"><div><b>'+club.battlePoints+' puntos</b><span>'+ (club.battlePoints>=5000?'Oro':club.battlePoints>=2500?'Plata':club.battlePoints>=1000?'Bronce':'Sin rango')+' · Serie '+(club.battleCycle+1)+'</span></div><button class="btn" data-ut="battle-claim" '+(club.battlePoints<1000?'disabled':'')+'>Cobrar serie →</button></div><div class="ut-opponents">'+['betis','atletico','liverpool','madrid'].map((id,i)=>{const c=getClub(id);return '<article>'+AuraEvolution.badge(c,55)+'<span class="eyebrow">RIVAL '+(i+1)+'</span><h3>'+esc(c.name)+'</h3><p>'+c.rating+' GRL</p><button class="btn primary" data-ut="play" data-opponent="'+id+'">Preparar partido →</button></article>';}).join('')+'</div>');}
   function store(){return title('TIENDA / SOBRES','UN SOBRE. NUEVAS OPCIONES.','Sobres con monedas del juego. Las cartas Champions de 89 solo pueden salir en los promocionales 86+.')+(typeof AuraChampionsEvent!=='undefined'?AuraChampionsEvent.packs(club):'')+'<div class="ut-title"><span class="eyebrow">SOBRES CLÁSICOS</span><h3>LA BASE DE TU CLUB.</h3></div><div class="ut-store-grid">'+Object.entries(U.packs).filter(([,p])=>!p.championsChance).map(([id,p])=>'<article class="ut-pack '+id+'"><span class="ut-pack-icon">A<span>UT</span></span><span class="eyebrow">'+p.count+' CARTAS DE JUGADOR</span><h3>'+p.name+'</h3><p>'+(p.guaranteed?'Incluye una carta de '+p.guaranteed+' GRL o más.':p.min+'–'+p.max+' GRL. Las cartas de mayor media son menos frecuentes.')+'</p><b>'+p.cost.toLocaleString('es-ES')+' monedas</b><button class="btn primary" data-ut="pack" data-pack="'+id+'" '+(!affordable(p.cost)?'disabled':'')+'>Abrir sobre →</button></article>').join('')+'</div><p class="save-info">Los repetidos se guardan para DCP o venta rápida si son transferibles. Las cartas Champions son intransferibles.</p>';}
   function filteredMarket(){
-    const query=norm(marketQuery).trim(),defaultRange=!query&&position==='all'&&marketMin===0&&marketMax===0&&marketOrder==='price';
-    // Keep the starter catalogue only when no explicit filter or advanced order is chosen.
-    return pool().filter(p=>!U.isChampions?.(p)&&(!defaultRange||p.overall>=75&&p.overall<=83)&&!club.owned.some(q=>q.id===p.id)&&(position==='all'||p.pos===position)&&(p.overall>=marketMin)&&(!marketMax||U.marketPrice(club,p)<=marketMax)&&(!query||norm(p.name+' '+p.nationality+' '+(clubs.find(c=>c.id===p.club)?.name||p.sourceClub)).includes(query))).sort((a,b)=>marketOrder==='overall'?b.overall-a.overall||U.marketPrice(club,a)-U.marketPrice(club,b):U.marketPrice(club,a)-U.marketPrice(club,b)||b.overall-a.overall).slice(0,24);
+    const query=norm(marketQuery).trim();
+    const defaultRange=!query&&position==='all'&&!marketMin&&!marketMax&&!affordableOnly&&marketOrder==='price';
+    const owned=new Set(club.owned.map(p=>p.id));
+    const clubNames=new Map(clubs.map(c=>[c.id,c.name]));
+    return pool().filter(p=>!U.isChampions?.(p)&&!owned.has(p.id)&&
+      (!defaultRange||(p.overall>=75&&p.overall<=83))&&(position==='all'||p.pos===position)&&p.overall>=marketMin&&
+      (!query||norm([p.name,p.nationality,clubNames.get(p.club)||p.sourceClub].join(' ')).includes(query)))
+      .map(player=>({player,price:U.marketPrice(club,player)}))
+      .filter(({price})=>(!marketMax||price<=marketMax)&&(!affordableOnly||affordable(price)))
+      .sort((a,b)=>marketOrder==='overall'?b.player.overall-a.player.overall||a.price-b.price:a.price-b.price||b.player.overall-a.player.overall)
+      .slice(0,24).map(({player})=>player);
   }
   function marketResults(){const ps=filteredMarket();return '<div class="ut-market-grid">'+ps.map(p=>'<article>'+card(p,'inspect','data-player="'+esc(p.id)+'"')+'<b>'+U.marketPrice(club,p).toLocaleString('es-ES')+' monedas</b><button class="btn primary" data-ut="buy" data-player="'+esc(p.id)+'" '+(!affordable(U.marketPrice(club,p))?'disabled':'')+'>Comprar ahora</button></article>').join('')+'</div>'+(ps.length?'':'<p>No encontramos jugadores con esos filtros.</p>');}
-  function market(){return title('MERCADO / AURA','EL REFUERZO QUE TE FALTA.','Fichajes con monedas de juego a precios de AURA. Este mercado no conecta con otros usuarios.')+'<div class="ut-filters"><label>Jugador, club o país<input id="ut-market-query" value="'+esc(marketQuery)+'" placeholder="Busca a Lamine, Messi, Mbappé…"></label><label>Posición<select id="ut-market-position">'+['all','POR','LI','DFC','LD','MCD','MI','MC','MD','MCO','EI','SD','DC','ED'].map(p=>'<option value="'+p+'" '+(position===p?'selected':'')+'>'+(p==='all'?'Todas':p)+'</option>').join('')+'</select></label><label>GRL mínimo<select id="ut-market-min">'+[0,75,80,85,90].map(v=>'<option value="'+v+'" '+(marketMin===v?'selected':'')+'>'+(v?v+'+':'Cualquiera')+'</option>').join('')+'</select></label><label>Precio máximo<select id="ut-market-max">'+[0,5000,15000,50000,150000,500000].map(v=>'<option value="'+v+'" '+(marketMax===v?'selected':'')+'>'+(v?v.toLocaleString('es-ES'):'Sin límite')+'</option>').join('')+'</select></label><label>Ordenar<select id="ut-market-order"><option value="price" '+(marketOrder==='price'?'selected':'')+'>Menor precio</option><option value="overall" '+(marketOrder==='overall'?'selected':'')+'>Mayor GRL</option></select></label></div><div id="ut-market-results">'+marketResults()+'</div>';}
+  function market(){return title('MERCADO / AURA','EL REFUERZO QUE TE FALTA.','Fichajes con monedas de juego a precios de AURA. Este mercado no conecta con otros usuarios.')+'<div class="ut-filters"><label>Jugador, club o país<input id="ut-market-query" value="'+esc(marketQuery)+'" placeholder="Busca a Lamine, Messi, Mbappé…"></label><label>Posición<select id="ut-market-position">'+['all','POR','LI','DFC','LD','MCD','MI','MC','MD','MCO','EI','SD','DC','ED'].map(p=>'<option value="'+p+'" '+(position===p?'selected':'')+'>'+(p==='all'?'Todas':p)+'</option>').join('')+'</select></label><label>GRL mínimo<select id="ut-market-min">'+[0,75,80,85,90].map(v=>'<option value="'+v+'" '+(marketMin===v?'selected':'')+'>'+(v?v+'+':'Cualquiera')+'</option>').join('')+'</select></label><label>Precio máximo<select id="ut-market-max">'+[0,5000,15000,50000,150000,500000].map(v=>'<option value="'+v+'" '+(marketMax===v?'selected':'')+'>'+(v?v.toLocaleString('es-ES'):'Sin límite')+'</option>').join('')+'</select></label><label>Ordenar<select id="ut-market-order"><option value="price" '+(marketOrder==='price'?'selected':'')+'>Menor precio</option><option value="overall" '+(marketOrder==='overall'?'selected':'')+'>Mayor GRL</option></select></label><label class="ut-affordable"><input type="checkbox" id="ut-affordable" '+(affordableOnly?'checked':'')+'>Puedo pagarlos</label></div><div id="ut-market-results">'+marketResults()+'</div>';}
   function sbc(){
     const def=U.challenges[sbcType],eligible=U.sbcPool(club,sbcType),available=new Set(eligible.map(p=>p.uid));
     for(const uid of sbcSelection)if(!available.has(uid))sbcSelection.delete(uid);
@@ -84,8 +97,19 @@ const AuraUTUI=(()=>{
       (full?'<p class="save-info" role="status">Cupo completo. Desmarca una carta para elegir otra.</p>':'')+'<div class="ut-card-grid">'+choices+'</div>'+(eligible.length?'':ecuador?'<p>No tienes reservas ecuatorianas elegibles. Los titulares se protegen: cámbialos desde Plantilla si quieres usar sus cartas.</p>':'<p>No tienes reservas elegibles. Recibe cartas en la tienda o en el mercado.</p>');
   }
   function objectives(){return title('OBJETIVOS / FUNDAMENTOS','CADA PASO CUENTA.')+'<div class="ut-objectives">'+U.objectives(club).map(o=>'<article class="'+(o.claimed?'claimed':'')+'"><span class="eyebrow">'+(o.claimed?'RECOMPENSA RECIBIDA':o.complete?'COMPLETADO':'EN PROGRESO')+'</span><h3>'+o.name+'</h3><p>'+Math.min(o.current,o.target)+' / '+o.target+'</p><progress max="'+o.target+'" value="'+Math.min(o.current,o.target)+'"></progress><b>'+o.coins+' monedas</b><button class="btn" data-ut="objective" data-objective="'+o.id+'" '+(!o.complete||o.claimed?'disabled':'')+'>'+(o.claimed?'Recibida':'Cobrar recompensa')+'</button></article>').join('')+'</div>';}
-  function collection(){const query=norm(clubQuery).trim(),ps=club.owned.filter(p=>norm(p.name).includes(query));return ps.length?'<div class="ut-card-grid">'+ps.map(p=>card(p,'inspect','data-player="'+esc(p.id)+'"')).join('')+'</div>':'<p>No tienes cartas que coincidan con esta búsqueda.</p>';}
-  function myClub(){return title('MI CLUB / '+club.owned.length+' FUTBOLISTAS','TODAS TUS CARTAS.','Abre cualquier carta para borrarla gratis, incluidos titulares, especiales e intransferibles.')+(club.resetByCreator===AuraUTSave.RESET_ID&&!club.owned.length&&club.coins===0?'<p class="save-info" role="status">Reinicio del creador aplicado: 0 monedas y 0 cartas.</p>':'')+'<label class="ut-club-filter">Buscar en mi club<input id="ut-club-query" value="'+esc(clubQuery)+'" placeholder="Nombre del jugador"></label><div id="ut-club-results">'+collection()+'</div>'+(club.discardUndo?'<section class="ut-panel"><h3>ÚLTIMA CARTA BORRADA</h3><p>'+esc(club.discardUndo.card.name)+' · '+club.discardUndo.card.overall+' GRL. Puedes recuperarla hasta que borres otra carta.</p><button class="btn" data-ut="discard-undo">Recuperar gratis →</button></section>':'')+(club.duplicates.length?'<section class="ut-panel"><h3>ALMACÉN DE REPETIDOS · '+club.duplicates.length+'</h3><div class="ut-card-grid">'+club.duplicates.map(p=>'<div>'+card(p,'inspect','data-player="'+esc(p.uid)+'" data-duplicate="yes"')+(p.tradeable?'<button class="btn small" data-ut="sell" data-player="'+esc(p.uid)+'" data-duplicate="yes">Venta rápida</button>':'<small>Intransferible · disponible para DCP</small>')+'</div>').join('')+'</div></section>':'');}
+  function collection(){
+    const query=norm(clubQuery).trim(),starters=new Set(club.xi);
+    const cards=club.owned.filter(p=>norm(p.name).includes(query)&&
+      (clubSubset==='all'||(clubSubset==='starters'?starters.has(p.id):!starters.has(p.id))));
+    if(clubOrder==='overall')cards.sort((a,b)=>b.overall-a.overall||a.name.localeCompare(b.name,'es'));
+    else cards.reverse();
+    if(!cards.length)return '<p>No tienes cartas que coincidan con esta búsqueda.</p>';
+    return '<p class="save-info">'+cards.length+' '+(cards.length===1?'carta':'cartas')+'</p><div class="ut-card-grid">'+
+      cards.map(p=>card(p,'inspect','data-player="'+esc(p.id)+'"')).join('')+'</div>';
+  }
+  function myClub(){return title('MI CLUB / '+club.owned.length+' FUTBOLISTAS','TODAS TUS CARTAS.','Abre cualquier carta para borrarla gratis, incluidos titulares, especiales e intransferibles.')+(club.resetByCreator===AuraUTSave.RESET_ID&&!club.owned.length&&club.coins===0?'<p class="save-info" role="status">Reinicio del creador aplicado: 0 monedas y 0 cartas.</p>':'')+'<div class="ut-filters"><label>Buscar en mi club<input id="ut-club-query" value="'+esc(clubQuery)+'" placeholder="Nombre del jugador"></label>'+
+    '<label>Mostrar<select id="ut-club-subset">'+[['all','Todas'],['starters','Titulares'],['reserves','Fuera del once']].map(([value,label])=>'<option value="'+value+'" '+(clubSubset===value?'selected':'')+'>'+label+'</option>').join('')+'</select></label>'+
+    '<label>Ordenar<select id="ut-club-order"><option value="overall" '+(clubOrder==='overall'?'selected':'')+'>Mayor GRL</option><option value="recent" '+(clubOrder==='recent'?'selected':'')+'>Añadidas recientemente</option></select></label></div><div id="ut-club-results">'+collection()+'</div>'+(club.discardUndo?'<section class="ut-panel"><h3>ÚLTIMA CARTA BORRADA</h3><p>'+esc(club.discardUndo.card.name)+' · '+club.discardUndo.card.overall+' GRL. Puedes recuperarla hasta que borres otra carta.</p><button class="btn" data-ut="discard-undo">Recuperar gratis →</button></section>':'')+(club.duplicates.length?'<section class="ut-panel"><h3>ALMACÉN DE REPETIDOS · '+club.duplicates.length+'</h3><div class="ut-card-grid">'+club.duplicates.map(p=>'<div>'+card(p,'inspect','data-player="'+esc(p.uid)+'" data-duplicate="yes"')+(p.tradeable?'<button class="btn small" data-ut="sell" data-player="'+esc(p.uid)+'" data-duplicate="yes">Venta rápida</button>':'<small>Intransferible · disponible para DCP</small>')+'</div>').join('')+'</div></section>':'');}
   function evolutions(){
     const eligible=club.owned.filter(p=>U.evolutionCost(p)!==null).sort((a,b)=>b.overall-a.overall);
     return title("ULTIMATE TEAM / EVOLUCIONES","LLEVA TUS CARTAS MÁS LEJOS.","Mejora una carta de tu club en +2 GRL pagando monedas conseguidas en AURA. Cada edición admite hasta dos evoluciones, con máximo 92 GRL.")+
@@ -115,7 +139,7 @@ const AuraUTUI=(()=>{
     if(result.ok){Object.assign(club,result.club);starterStatus='';}
     else starterStatus=result.pending?'Preparando tus 11 jugadores iniciales de media 80…':result.error||'';
   }
-  function render(){ensureStarter();restoreAdmin();if(cleanStart()&&['magia','barcelona','muralla','flashback','champions'].includes(tab))tab='events';if(tab==='argentina')tab='events';if(!club)return '<div class="ut-shell">'+start()+'</div>';return '<div class="ut-shell">'+top()+'<nav class="ut-nav" aria-label="Ultimate Team">'+tabs.map(([id,label])=>'<button data-ut-tab="'+id+'" '+(id===tab||id==='events'&&['magia','barcelona','muralla','flashback','champions'].includes(tab)?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav>'+(starterStatus?'<p class="save-info" role="status">'+esc(starterStatus)+'</p>':'')+(['magia','barcelona','muralla','flashback','champions'].includes(tab)?'<div class="ut-event-breadcrumb"><button class="btn small" data-ut-tab="events">← Eventos actuales</button><span>TU COLECCIÓN / '+esc(tab==='barcelona'?'FC BARCELONA':tab.toUpperCase())+'</span></div>':'')+({home,events:currentEvents,squad,play,store,market,sbc,objectives,club:myClub,champions:championsEvent,magia:magiaEvent,barcelona:barcelonaEvent,muralla:murallaEvent,flashback:flashbackEvent,evolutions,backup}[tab]||home)()+'<footer class="ut-footnote">AURA UT · Guardado automático en este navegador · Monedas de juego · Atributos estimados por AURA</footer></div>';}
+  function render(){ensureStarter();restoreAdmin();if(cleanStart()&&['magia','barcelona','muralla','flashback','champions'].includes(tab))tab='events';if(tab==='argentina')tab='events';if(!club)return '<div class="ut-shell">'+start()+'</div>';return '<div class="ut-shell">'+top()+'<nav class="ut-nav" aria-label="Ultimate Team">'+tabs.map(([id,label])=>'<button data-ut-tab="'+id+'" '+(id===tab||id==='events'&&['magia','barcelona','muralla','flashback','champions'].includes(tab)?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav>'+(utSaveStatus?'<p class="save-info" role="status">'+esc(utSaveStatus)+'</p>':'')+(starterStatus?'<p class="save-info" role="status">'+esc(starterStatus)+'</p>':'')+(['magia','barcelona','muralla','flashback','champions'].includes(tab)?'<div class="ut-event-breadcrumb"><button class="btn small" data-ut-tab="events">← Eventos actuales</button><span>TU COLECCIÓN / '+esc(tab==='barcelona'?'FC BARCELONA':tab.toUpperCase())+'</span></div>':'')+({home,events:currentEvents,squad,play,store,market,sbc,objectives,club:myClub,champions:championsEvent,magia:magiaEvent,barcelona:barcelonaEvent,muralla:murallaEvent,flashback:flashbackEvent,evolutions,backup}[tab]||home)()+'<footer class="ut-footnote">AURA UT · Guardado automático en este navegador · Monedas de juego · Atributos estimados por AURA</footer></div>';}
   function reveal(){const p=club.lastPack[packIndex];if(!p)return;openModal('SOBRE ABIERTO','<div class="ut-reveal '+(p.overall>=86?'walkout':'')+(U.isChampions?.(p)?' champions-walkout':'')+'"><span class="eyebrow">'+(U.isChampions?.(p)?'✦ CHAMPIONS · 89 GRL':p.overall>=86?'JUGADOR DESTACADO':p.overall>=82?'CARTA ESPECIAL DE TU SOBRE':'NUEVO JUGADOR')+'</span>'+card(p)+'<p>'+(p.duplicate?'Repetido: guardado para DCP o venta rápida.':'Añadido a tu club.')+'</p><button class="btn primary" data-ut="reveal-next">'+(packIndex<club.lastPack.length-1?'Ver siguiente carta →':'Ir a mi club →')+'</button><button class="btn subtle" data-ut="reveal-skip">Ver todas las cartas</button></div>');}
   function playMatch(requestedMode,requestedOpponent){
     if(requestedMode===U.argentina.id)return;
@@ -161,7 +185,7 @@ const AuraUTUI=(()=>{
         const session={version:2,club,tab,matchToken},result=action==='discard-undo'?AuraClubManagement.undo(localStorage,session):AuraClubManagement.discard(localStorage,session,pendingDiscard.id,pendingDiscard.duplicate);
         if(!result.ok){notify(result.error);return true;}
         if(pendingDiscard){sbcSelection.delete(pendingDiscard.id);pendingDiscard=null;}
-        Object.assign(club,result.club);closeModal();renderMain();notify(result.player.name+(action==='discard-undo'?' recuperado gratis.':' borrado gratis. Puedes recuperarlo desde Mi club.'));return true;
+        Object.assign(club,result.club);closeModal();renderMain();notify(result.player.name+(action==='discard-undo'?' recuperado gratis.':' borrado gratis. Puedes recuperarlo desde la pestaña Respaldo.'));return true;
       }
       if(action==='promo-buy'){
         if(tab!=='events')return true;
@@ -325,17 +349,38 @@ const AuraUTUI=(()=>{
     }catch(error){notify(error.message);}return true;
   }
   function change(e){
-    const {id,value}=e.target;
-    if(id==='ut-formation'&&club)U.setFormation(club,value);
-    else if(id==='ut-market-position')position=value;
+    const {id,value,checked}=e.target;
+    if(id==='ut-formation'&&club){
+      U.setFormation(club,value);renderGame();document.getElementById(id)?.focus?.({preventScroll:true});
+      return;
+    }
+    if(id==='ut-club-subset'||id==='ut-club-order'){
+      if(id==='ut-club-subset')clubSubset=value;
+      else clubOrder=value;
+      const results=document.getElementById('ut-club-results');
+      if(results)results.innerHTML=collection();
+      return;
+    }
+    if(id==='ut-market-position')position=value;
     else if(id==='ut-market-min')marketMin=Number(value)||0;
     else if(id==='ut-market-max')marketMax=Number(value)||0;
     else if(id==='ut-market-order')marketOrder=value==='overall'?'overall':'price';
+    else if(id==='ut-affordable')affordableOnly=checked;
     else return;
-    renderGame();
-    document.getElementById(id)?.focus?.({preventScroll:true});
+    const results=document.getElementById('ut-market-results');
+    if(results)results.innerHTML=marketResults();
   }
-  function input(e){if(e.target.id==='ut-market-query'){marketQuery=e.target.value.slice(0,70);const results=document.getElementById('ut-market-results');if(results)results.innerHTML=marketResults();}if(e.target.id==='ut-club-query'){clubQuery=e.target.value.slice(0,70);const results=document.getElementById('ut-club-results');if(results)results.innerHTML=collection();}}
+  function input(e){
+    const {id,value}=e.target;
+    if(id==='ut-market-query'){
+      marketQuery=value.slice(0,70);const results=document.getElementById('ut-market-results');
+      if(results)results.innerHTML=marketResults();
+    }
+    if(id==='ut-club-query'){
+      clubQuery=value.slice(0,70);const results=document.getElementById('ut-club-results');
+      if(results)results.innerHTML=collection();
+    }
+  }
   function openArgentinaEvent(){tab='events';renderGame();return !!club;}
   return {setPromotions(feed){const signature=JSON.stringify(typeof AuraPromotions!=='undefined'?AuraPromotions.active(feed):[]),changed=signature!==promotionSignature;promotionFeed=feed;promotionFetchedAt=Date.now();promotionSignature=signature;if(club&&tab==='events'&&changed&&typeof document!=='undefined'&&document.querySelector('.ut-current-events'))renderMain();},render,bindRender,handleClick,change,input,getClub:()=>club,pool,refresh:()=>{if(club)renderMain();},saveClub:persistClub,openArgentinaEvent};
 })();

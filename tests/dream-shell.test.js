@@ -8,12 +8,12 @@ function fixture(){
   createElement:tag=>{const el={tag,hidden:false,setAttribute(){},addEventListener(key,fn){this[key]=fn;},querySelector:selector=>selector.includes('loading')?loading:button,appendChild(child){this.child=child;},contentWindow:{postMessage:message=>messages.push(message)}};created.push(el);return el;},
   body:{appendChild(){},classList:{add:x=>bodyClasses.add(x),remove:x=>bodyClasses.delete(x)}}};
  const context=vm.createContext({document,location,URL,history:{pushState:(s,t,url)=>location.hash=url,replaceState:()=>location.hash=''},addEventListener:(key,fn)=>events[key]=fn,AuraArena:{isRunning:()=>false},localStorage:new Proxy({},{get(){throw Error('DREAM navigation must not edit a save');}})});
- vm.runInContext(fs.readFileSync(require.resolve('../aura-dream-100.js'),'utf8'),context);
+ vm.runInContext(fs.readFileSync(require.resolve('../aura-dream-101.js'),'utf8'),context);
  return {api:context.AuraDream,created,messages,events,app,location,bodyClasses,restored:()=>restored};
 }
 test('DREAM opens within the game origin, returns to AURA, and reuses its loaded career',()=>{
  const f=fixture();assert.equal(f.api.open(),true);assert.equal(f.api.isOpen(),true);assert.equal(f.app.inert,true);assert.equal(f.location.hash,'#dream');
- const frame=f.created.find(x=>x.tag==='iframe');assert.equal(new URL(frame.src).origin,f.location.origin);assert.equal(new URL(frame.src).pathname,'/game/dream/play.html');assert.equal(new URL(frame.src).searchParams.get('v'),'10.0-recovery4');
+ const frame=f.created.find(x=>x.tag==='iframe');assert.equal(new URL(frame.src).origin,f.location.origin);assert.equal(new URL(frame.src).pathname,'/game/dream/play.html');assert.equal(new URL(frame.src).searchParams.get('v'),'10.2');
  f.api.close();assert.equal(f.api.isOpen(),false);assert.equal(f.app.inert,false);assert.equal(f.messages[0].type,'AURA_DREAM_PAUSE');assert.equal(f.restored(),1);
  f.api.open();assert.equal(f.created.filter(x=>x.tag==='iframe').length,1,'returning to DREAM keeps the same loaded mode');
 });

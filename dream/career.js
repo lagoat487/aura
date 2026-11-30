@@ -1,5 +1,6 @@
 export const VERSION = 3;
 export const SAVE_KEY = 'aura_dream_career_v03';
+export const WATCH_LIMIT = 20;
 export const DIVISIONS = ['División Élite', 'División Legendaria', 'División Diamante', 'División Platino', 'División Oro', 'División Plata', 'División Bronce', 'División Academia'];
 export const FORMATIONS = {
   '4-3-3': ['GK','LB','CB','CB','RB','CM','CDM','CM','LW','ST','RW'],
@@ -48,7 +49,7 @@ function chooseStarter(players,random){
 }
 export function newCareer(players,seed=Date.now()) {
   const roster=chooseStarter(players,seeded(seed));
-  const s={version:VERSION,clubName:'AURA DREAM FC',coins:7000,seed,marketRound:0,market:[],roster,lineup:roster.slice(0,11),formation:'4-3-3',division:8,season:1,played:0,stadium:1,captainPicked:false,history:[],pending:null,settings:{difficulty:'normal',duration:120,camera:'broadcast',quality:'high',stadium:'night',sound:false},createdAt:new Date().toISOString()};
+  const s={version:VERSION,clubName:'AURA DREAM FC',coins:7000,seed,marketRound:0,market:[],watchlist:[],roster,lineup:roster.slice(0,11),formation:'4-3-3',division:8,season:1,played:0,stadium:1,captainPicked:false,history:[],pending:null,settings:{difficulty:'normal',duration:120,camera:'broadcast',quality:'high',stadium:'night',sound:false},createdAt:new Date().toISOString()};
   s.league=makeSeason(s.division,s.season,s.clubName);rotateMarket(s,players);return s;
 }
 export function rotateMarket(s,players) {
@@ -66,7 +67,17 @@ export function buy(s,p) {
   if(s.roster.includes(p.id))throw Error('Este jugador ya está en tu club.');
   if(s.roster.length>=32)throw Error('Tu plantilla está llena (32 jugadores). Libera una plaza primero.');
   const cost=price(p);if(s.coins<cost)throw Error('No tienes suficientes monedas.');
-  s.coins-=cost;s.roster.push(p.id);return cost;
+  s.coins-=cost;s.roster.push(p.id);
+  if(s.watchlist)s.watchlist=s.watchlist.filter(id=>id!==p.id);
+  return cost;
+}
+export function toggleWatch(s,p){
+  if(!p||s.roster.includes(p.id))throw Error('Elige un jugador disponible para seguir.');
+  const list=s.watchlist??=[];
+  const index=list.indexOf(p.id);
+  if(index>=0){list.splice(index,1);return false;}
+  if(list.length>=WATCH_LIMIT)throw Error('Puedes seguir hasta '+WATCH_LIMIT+' jugadores.');
+  list.push(p.id);return true;
 }
 export function scout(s,p) {
   if(s.roster.includes(p.id))throw Error('Este jugador ya está en tu club.');
@@ -139,6 +150,8 @@ export function validateSave(value,byId){
   if(!Number.isFinite(value.coins)||value.coins<0||value.coins>1e12||!Number.isInteger(value.division)||value.division<1||value.division>8||!FORMATIONS[value.formation])fail();
   if(!Number.isInteger(value.season)||value.season<1||!Number.isInteger(value.played)||value.played<0||!Number.isInteger(value.seed)||!Number.isInteger(value.marketRound))fail();
   if(!Array.isArray(value.market)||value.market.length!==8||new Set(value.market).size!==8||value.market.some(id=>!byId.has(id)))fail();
+  const watched=value.watchlist??[];
+  if(!Array.isArray(watched)||watched.length>WATCH_LIMIT||new Set(watched).size!==watched.length||watched.some(id=>!byId.has(id)))fail();
   if(typeof value.clubName!=='string'||value.clubName.length<1||value.clubName.length>28||!Number.isInteger(value.stadium)||value.stadium<1||value.stadium>10)fail();
   const l=value.league;if(!l||l.division!==value.division||l.number!==value.season||!Number.isInteger(l.round)||l.round<0||l.round>14||l.complete!==(l.round===14))fail();
   const template=makeSeason(value.division,value.season,value.clubName);
@@ -150,5 +163,7 @@ export function validateSave(value,byId){
   if(value.pending&&(value.pending.season!==value.season||value.pending.round!==l.round||typeof value.pending.id!=='string'||!l.teams.some(t=>t.id===value.pending.opponent)))fail();
   if(value.settings.quality!==undefined&&!['low','medium','high','ultra'].includes(value.settings.quality))fail();
   if(value.settings.stadium!==undefined&&!['night','sunset','day'].includes(value.settings.stadium))fail();
-  const result=structuredClone(value);result.settings.quality??='high';result.settings.stadium??='night';return result;
+  const result=structuredClone(value);result.settings.quality??='high';result.settings.stadium??='night';
+  result.watchlist=watched.filter(id=>!value.roster.includes(id));
+  return result;
 }

@@ -79,6 +79,15 @@
     const sheet=ensure(game),roster=game.rosters[game.club];
     return Math.round(sheet.xi.reduce((sum,id,i)=>sum+(id?effective(roster.find(p=>p.id===id),formations[sheet.formation][i][0]):0),0)/11);
   }
+  function rosterStrength(roster,fallback,formation="4-3-3"){
+    if(!roster.length)return fallback;
+    const healthy=roster.filter(p=>!(p.injuryRounds>0));
+    const eligible=healthy.length>=11?healthy:roster;
+    const slots=formations[formation];
+    const xi=choose(eligible,formation);
+    const total=xi.reduce((sum,id,i)=>sum+(id?effective(eligible.find(p=>p.id===id),slots[i][0]):fallback),0);
+    return Math.round(total/slots.length);
+  }
   function autoPick(game){const sheet=ensure(game),roster=game.rosters[game.club],healthy=roster.filter(p=>!(p.injuryRounds>0));sheet.xi=choose(healthy.length>=11?healthy:roster,sheet.formation);ensure(game);return sheet}
   function setFormation(game,name){
     if(!formations[name])return false;
@@ -107,5 +116,5 @@
     }
   }
   function moraleLabel(p){return p.morale>=85?"Muy feliz":p.morale>=65?"Contento":p.morale>=45?"Inquieto":"Descontento"}
-  return {formations,roles,positionPenalty,effective,ensure,choose,players,strength,autoPick,setFormation,swap,wages,afterMatch,moraleLabel};
+  return {formations,roles,positionPenalty,effective,ensure,choose,players,strength,rosterStrength,autoPick,setFormation,swap,wages,afterMatch,moraleLabel};
 });

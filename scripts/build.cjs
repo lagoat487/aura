@@ -39,5 +39,5 @@ for(const file of new Set(files)){
  }
   fs.mkdirSync(path.dirname(target),{recursive:true});fs.copyFileSync(src,target);
 }
-console.log("AURA 10.0: "+new Set(files).size+" runtime files checked and copied to dist/.");
+console.log("AURA 27: "+new Set(files).size+" runtime files checked and copied to dist/.");
 

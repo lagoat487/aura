@@ -108,7 +108,11 @@
     if(!storage)return false;
     try{
       const next=pack(session,allowedFormations),previous=storage.getItem(KEY);
-      if(previous&&unpack(previous,allowedFormations))storage.setItem(BACKUP_KEY,previous);
+      if(next===previous)return true;
+      const saved=unpack(previous,allowedFormations);
+      if(saved&&JSON.stringify(saved.club)!==JSON.stringify(session.club)){
+        try{storage.setItem(BACKUP_KEY,previous);}catch{}
+      }
       storage.setItem(KEY,next);
       return true;
     }catch{return false;}

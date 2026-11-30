@@ -1,3 +1,10 @@
+## AURA 27 · VISION 10.2
+
+- Inicio con acceso directo a Partido rápido, Eventos de Ultimate Team y Entrenamiento. Desde Modos puedes retomar la carrera guardada.
+- Carrera de mánager y Carrera de jugador guardan sus jornadas, plantilla, fichajes y progreso en el navegador. El juego conserva una copia anterior cuando hay espacio y detecta si la partida cambió en otra pestaña.
+- En el campo, la IA usa el receptor que eligió para el pase. Los delanteros se perfilan a partir de la línea defensiva y se respetan los saques directos sin fuera de juego. La pausa, el descanso y el final muestran estadísticas de equipo.
+- Ultimate Team permite filtrar el mercado por las monedas disponibles, ordenar las cartas y mostrar titulares o reservas. DREAM conserva una lista de jugadores seguidos entre jornadas.
+
 ## AURA 10.0 · Recuperación de entrada y detalle del jugador
 
 AURA y DREAM comparten ahora la recuperación de gráficos: un fallo del tratamiento de imagen prueba primero el render directo; un fallo al dibujar o una pérdida de contexto pasa al modo compatible con el mismo estado del partido. Los errores que también afecten al modo compatible abren una pausa con reintento y salida, sin detener silenciosamente los controles. La salida al menú está siempre disponible en la cabecera de AURA. Se liberan los contextos y los listeners al salir y reintentar.

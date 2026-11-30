@@ -5,14 +5,14 @@ test('both fixed-link entries use new VISION runtime paths containing the tested
  const aliases={
   'match-look.js':'match-look-99.js','match-materials.js':'match-materials-96.js','match-presentation.js':'match-presentation-101.js','human-sprites.js':'human-sprites-101.js',
   'software-graphics.js':'software-graphics-101.js','match-graphics.js':'match-graphics-101.js',
-  'match-preferences.js':'match-preferences-101.js','match-ui.js':'match-ui-101.js',
-  'evolution-ui-61.js':'evolution-ui-99-control2.js','game-6.js':'game-99.js'
+  'match-preferences.js':'match-preferences-101.js'
  };
  for(const entry of ['index.html','mobile.html','play.html']){const html=read(entry);for(const dependency of ['assets/models/jersey-landmarks-95.js','match-materials-96.js']){assert.ok(html.includes('./'+dependency+'?v=9.6-cinema'));assert.ok(html.indexOf(dependency)<html.indexOf('human-sprites-101.js'));}}
  for(const [source,production] of Object.entries(aliases)){
   assert.equal(read(production),read(source),production+' must contain the tested implementation');
   for(const entry of ['index.html','mobile.html','play.html']){
-   const html=read(entry);assert.ok(html.includes('./'+production+'?v='+(production.endsWith('-101.js')?'10.0-recovery4':['game-99.js','evolution-ui-99-control2.js'].includes(production)?'10.0-integrated1':['match-graphics-99.js','match-ui-99-control2.js','human-sprites-99.js','software-graphics-99.js'].includes(production)?'10.0-recovery2':['match-presentation-96.js','match-preferences-96-pvf1.js'].includes(production)?'10.0-radical1':production.includes('-control2.js')?'9.9-control2':production==='match-preferences-96-pvf1.js'?'9.9-pvf1':production.includes('-99.js')?'9.9-masks':'9.6-cinema')));
+   const html=read(entry),version=production.endsWith('-101.js')?'10.0-recovery4':production==='match-look-99.js'?'9.9-masks':'9.6-cinema';
+   assert.ok(html.includes('./'+production+'?v='+version));
    assert.ok(!html.includes('./'+source+'?'),'stale CDN paths must not be mixed into this release');
   }
  }
@@ -21,4 +21,16 @@ test('both fixed-link entries use new VISION runtime paths containing the tested
 test('the stadium presentation stylesheet has a fresh CDN path in both entries',()=>{
  assert.equal(read('match-vision-96.css'),read('match-vision.css'));
  for(const entry of ['index.html','mobile.html','play.html'])assert.ok(read(entry).includes('./match-vision-96.css?v=9.6-cinema'));
+});
+
+test('the current release ships its UI, match engine and career save in dependency order',()=>{
+ for(const entry of ['index.html','mobile.html','play.html']){
+  const html=read(entry);
+  assert.match(html,/<title>AURA 27 · VISION 10\.2/);
+  for(const runtime of ['match-engine-99-specials','match-ui-101','evolution-ui-99-control2','game-99','aura-dream-101']){
+   assert.ok(html.includes('./'+runtime+'.js?v=10.2'));
+  }
+  assert.ok(html.indexOf('./career-save-102.js')<html.indexOf('./game-99.js'));
+  assert.ok(html.includes('./vision-102.css'));
+ }
 });

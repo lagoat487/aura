@@ -13,8 +13,7 @@ const AuraContinental=(()=>{
     return league?{...league,kind:'league',label:game.competition.name,phaseLabel:'Jornada '+(game.round+1)}:null;
   }
   function strength(game,id){
-    if(id===game.club)return AuraSquad.strength(game);const roster=game.rosters[id]||[];if(!roster.length)return getClub(id).rating;
-    const xi=AuraSquad.choose(roster,'4-3-3').map(id=>roster.find(p=>p.id===id)).filter(Boolean);return xi.reduce((n,p)=>n+p.overall,0)/Math.max(1,xi.length);
+    return id===game.club?AuraSquad.strength(game):AuraSquad.rosterStrength(game.rosters[id]||[],getClub(id).rating);
   }
   function simulator(game){return (h,a)=>AuraTour.simulate(strength(game,h),strength(game,a));}
   function settleSpectators(game,all=false){

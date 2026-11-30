@@ -91,6 +91,7 @@ const AuraCareerUI=(()=>{
     const source=clubs.find(c=>c.id===found.cid),buyer=mode==="sell"?buyerFor(found.p):null;
     const result=Deals.start(state,found.p,{mode,sourceId:found.cid,sourceName:mode==="sell"?buyer.name:source?.name||found.p.sourceClub||"Club de origen",buyer,buyerRating:myClub().rating});
     if(result.error)return notify(result.error);
+    save();
     openDeal(result.deal.id);
   }
   function moneyInput(id,label,value,min=0){return '<label class="deal-field" for="'+id+'"><span>'+label+'</span><span class="currency-input"><i>€</i><input id="'+id+'" name="'+id+'" type="number" inputmode="numeric" min="'+min+'" max="2000000000" step="1" required value="'+Math.round(value)+'"></span></label>'}
@@ -148,13 +149,14 @@ const AuraCareerUI=(()=>{
       result=Deals.complete(state,deal);
       if(result.ok){
         state.news.unshift((deal.mode==="buy"?'Nuevo fichaje: ':deal.mode==="sell"?'Venta confirmada: ':'Contrato renovado: ')+deal.player.name);
-        state.news=state.news.slice(0,20);save();
+        state.news=state.news.slice(0,20);
       }
     }
     if(action==="squad"){
       closeModal();screen=["signed","renewed"].includes(deal.stage)?"squad":"market";selectedPlayer=deal.playerId;squadTab="lineup";render();return;
     }
     if(result?.error){const el=$("deal-error");if(el)el.textContent=result.error;else notify(result.error);return}
+    save();
     render();openDeal(deal.id);
   }
   function termsFromForm(){return {wage:Number($("deal-wage").value),years:Number($("deal-years").value),role:$("deal-role").value,bonus:Number($("deal-bonus").value),agent:Number($("deal-agent").value),releaseClause:Number($("deal-clause").value)}}
@@ -163,34 +165,34 @@ const AuraCareerUI=(()=>{
     e.preventDefault();const d=state.negotiations.find(d=>d.id===activeDealId);if(!d)return;
     const result=d.stage==="club"?Deals.offerClub(state,d,{fee:Number($("deal-fee").value),sellOn:d.mode==="buy"?Number($("deal-sellon").value):0}):Deals.offerContract(state,d,termsFromForm());
     if(result.error){$("deal-error").textContent=result.error;return}
-    render();openDeal(d.id);
+    save();render();openDeal(d.id);
   }
   function handleClick(t){
     const data=t.dataset;
     if(data.squadPlayer){
-      if(swapFrom&&swapFrom!==data.squadPlayer){if(Squad.swap(state,swapFrom,data.squadPlayer))notify("Cambio realizado en tu alineación.");else notify("Selecciona al menos un titular para intercambiar.");swapFrom=null;}
+      if(swapFrom&&swapFrom!==data.squadPlayer){if(Squad.swap(state,swapFrom,data.squadPlayer)){save();notify("Cambio realizado en tu alineación.");}else notify("Selecciona al menos un titular para intercambiar.");swapFrom=null;}
       selectedPlayer=data.squadPlayer;render();return true;
     }
     if(data.squadTab){squadTab=data.squadTab;swapFrom=null;render();return true}
     if(data.squadAction){
       const p=current();
       if(data.squadAction==="swap")swapFrom=swapFrom?null:p.id;
-      if(data.squadAction==="captain"){state.squad.captain=p.id;notify(p.name+" es el nuevo capitán.")}
-      if(data.squadAction==="auto"){Squad.autoPick(state);swapFrom=null;notify("Once elegido según posición, media y estado.")}
+      if(data.squadAction==="captain"){state.squad.captain=p.id;save();notify(p.name+" es el nuevo capitán.")}
+      if(data.squadAction==="auto"){Squad.autoPick(state);save();swapFrom=null;notify("Once elegido según posición, media y estado.")}
       render();return true;
     }
     if(data.loan){openLoan(data.loan);return true}
     if(data.loanConfirm){
       const result=AuraLoans.borrow(state,data.loanConfirm);
       if(result.error)notify(result.error);
-      else {state.news.unshift("Cesión acordada: "+result.loan.name+" hasta "+result.loan.expires+".");state.news=state.news.slice(0,20);closeModal();render();notify("Cesión confirmada.");}
+      else {state.news.unshift("Cesión acordada: "+result.loan.name+" hasta "+result.loan.expires+".");state.news=state.news.slice(0,20);save();closeModal();render();notify("Cesión confirmada.");}
       return true;
     }
     if(data.loanOption){openLoanOption(data.loanOption);return true}
     if(data.loanBuyConfirm){
       const result=AuraLoans.buyOption(state,data.loanBuyConfirm);
       if(result.error)notify(result.error);
-      else {state.news.unshift("Compra definitiva de "+result.loan.name+".");state.news=state.news.slice(0,20);closeModal();render();notify("Opción de compra ejecutada.");}
+      else {state.news.unshift("Compra definitiva de "+result.loan.name+".");state.news=state.news.slice(0,20);save();closeModal();render();notify("Opción de compra ejecutada.");}
       return true;
     }
     if(data.renew){start(data.renew,"renew");return true}
@@ -208,13 +210,13 @@ const AuraCareerUI=(()=>{
     if(d.stage==="club"&&d.mode==="buy")preview.outerHTML=costPreview(d,Number($("deal-fee").value));
   }
   function change(e){
-    if(e.target.id==="squad-formation"){Squad.setFormation(state,e.target.value);swapFrom=null;render();notify("Formación actualizada: "+state.squad.formation)}
+    if(e.target.id==="squad-formation"){Squad.setFormation(state,e.target.value);save();swapFrom=null;render();notify("Formación actualizada: "+state.squad.formation)}
     if(e.target.id==="squad-filter"){positionFilter=e.target.value;$("squad-list").innerHTML=rosterList()}
     if(e.target.id.startsWith("deal-"))input(e);
   }
   function dragStart(e){const el=e.target.closest?.("[data-squad-player]");if(el){dragged=el.dataset.squadPlayer;e.dataTransfer?.setData("text/plain",dragged)}}
   function dragOver(e){if(dragged&&e.target.closest?.("[data-squad-player]"))e.preventDefault()}
-  function drop(e){const el=e.target.closest?.("[data-squad-player]");if(!el||!dragged)return;e.preventDefault();if(Squad.swap(state,dragged,el.dataset.squadPlayer)){selectedPlayer=el.dataset.squadPlayer;notify("Alineación actualizada.");render()}dragged=null;swapFrom=null}
+  function drop(e){const el=e.target.closest?.("[data-squad-player]");if(!el||!dragged)return;e.preventDefault();if(Squad.swap(state,dragged,el.dataset.squadPlayer)){selectedPlayer=el.dataset.squadPlayer;save();notify("Alineación actualizada.");render()}dragged=null;swapFrom=null}
   function reset(){selectedPlayer=null;squadTab="lineup";squadSearch="";positionFilter="all";swapFrom=null;activeDealId=null;dragged=null}
   return {renderSquad,transferHub,start,openDeal,handleClick,input,change,submit,dragStart,dragOver,drop,reset};
 })();

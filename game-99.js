@@ -1,6 +1,5 @@
 
 "use strict";
-const KEY="aura-fc27-save-v1";
 const $=id=>document.getElementById(id);
 const { clubs, legacyClubs } = AuraClubs;
 const Competitions = AuraCompetitions;
@@ -14,6 +13,7 @@ const money=n=>"€"+Math.round(n).toLocaleString("es-ES");
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 let lobby=true;
 let state=null,screen="home",selected="barcelona",selectedCompetition="laliga",calendarRound=null,toastTimer,marketSearch="";
+let careerRevision,careerSaveStatus="";
 function seeded(seed){let t=seed>>>0;return()=>{t=(Math.imul(1664525,t)+1013904223)>>>0;return t/4294967296}}
 function genPlayers(cid,seed,rating,count=18){
 const rng=seeded(seed);return Array.from({length:count},(_,i)=>{let age=18+Math.floor(rng()*15),overall=clamp(rating-7+Math.floor(rng()*13)-(i>=11?4:0),58,93);
@@ -41,9 +41,48 @@ function createGame(id, competitionId=selectedCompetition) {
     news:["Bienvenido a "+c.name+". ¡Tu aventura comienza!"], savedAt:new Date().toISOString() };
   AuraContinental.initialize(game);return game;
 }
-// Session-only career: never read stored progress or write to localStorage.
-function save(){}
-function load(){return null}
+function careerStorage(){
+  try{return window.localStorage;}catch{return null;}
+}
+function save(){
+  const lastSaved=state.savedAt;
+  state.savedAt=new Date().toISOString();
+  const result=AuraCareerSave.save(careerStorage(),state,careerRevision);
+  if(result.ok)careerRevision=result.revision;
+  else state.savedAt=lastSaved;
+  careerSaveStatus=result.status||"Guardado en este navegador";
+  const label=$("career-save-status");
+  if(label)label.textContent=careerSaveStatus;
+  return result.ok;
+}
+function load(){
+  const opened=AuraCareerSave.load(careerStorage(),game=>{
+    if(game.version===1)return game.round<=LEGACY_ROUNDS&&legacyClubs.some(c=>c.id===game.club);
+    if(game.worldSnapshot)World.registerSnapshot(game.worldSnapshot,clubs,Competitions.definitions);
+    const league=game.competition;
+    return clubs.some(c=>c.id===game.club)&&league?.clubIds?.includes(game.club)&&
+      league.season===game.season&&Competitions.validateSeason(league)&&
+      Competitions.playedRounds(league)===game.round;
+  });
+  careerRevision=opened.revision;careerSaveStatus=opened.status;
+  return opened.game;
+}
+function beginCareer(build, destination="career"){
+  const start=()=>{
+    try{
+      const next=build();
+      AuraSquad.ensure(next);AuraProgression.initialize(next);
+      const previous=state;state=next;
+      if(!save()&&previous){state=previous;render();notify(careerSaveStatus);return;}
+      AuraCareerUI.reset();AuraProgressionUI.reset();
+      calendarRound=null;screen=destination;lobby=false;
+      render();window.scrollTo(0,0);
+    }catch(error){notify(error.message);}
+  };
+  if(!state){start();return;}
+  openModal("Nueva carrera",'<p>Vas a reemplazar la carrera de '+safeText(myClub().name)+'.</p><button id="confirmnew" class="btn danger">Reemplazar e iniciar</button>');
+  $("confirmnew").onclick=()=>{closeModal();start();};
+}
 function totalRounds(){return state.version===1?LEGACY_ROUNDS:state.competition.fixtures.length}
 function competitionName(){return state.version===1?"Exhibición · guardado anterior":state.competition.name}
 function syncRecord(game) {
@@ -53,7 +92,7 @@ function syncRecord(game) {
 function getClub(id){return clubs.find(x=>x.id===id)||clubs[0]}
 function myClub(){return getClub(state.club)}
 function clubPlayers(id){return state.rosters[id]||[]}
-function overall(id){if(id===state.club)return AuraSquad.strength(state);let p=clubPlayers(id).slice().sort((a,b)=>b.overall-a.overall).slice(0,11);return p.length?Math.round(p.reduce((s,x)=>s+x.overall,0)/p.length):65}
+function overall(id){return id===state.club?AuraSquad.strength(state):AuraSquad.rosterStrength(clubPlayers(id),getClub(id).rating);}
 function seasonTable(){
 if(state.version===2)return Competitions.standings(state.competition).map(row=>({...getClub(row.id),...row}));
 return legacyClubs.map((c,i)=>{let played=state.round; if(c.id===state.club)return {...c,p:played,w:state.wins,d:state.draws,l:state.losses,gf:state.goals,ga:state.against,pts:state.wins*3+state.draws};
@@ -288,9 +327,12 @@ function train(id){const result=AuraProgression.train(state,id,"balanced");notif
 function goToModes(){lobby=true;AuraEvolution.setMode("hub");closeModal();render();window.scrollTo(0,0);}
 function render(){
  AuraEvolution.stopPreview();const inLobby=lobby||!state,active=inLobby?"modes":screen;
- $("topnav").innerHTML=nav.map(([id,label])=>'<button class="'+(active===id?'active':'')+'" '+(active===id?'aria-current="page" ':'')+'data-nav="'+id+'">'+label+'</button>').join("");
- $("header-profile").innerHTML=state?'<strong>'+safeText(myClub().name)+'</strong>Jornada '+state.round+' · '+money(state.budget):'<strong>AURA VISION 10.0</strong>Tu próxima gran historia';
- $("app").innerHTML=inLobby?(state?'<div class="resume-career"><span>Tu carrera sigue abierta.</span><button class="btn small" data-nav="career">Continuar carrera →</button></div>':'')+renderWelcome():({home:renderDashboard,career:renderDashboard,squad:renderSquad,market:renderMarket,calendar:renderCalendar,academy:renderAcademy,table:renderTable,champions:AuraContinental.render,tour:AuraTourUI.careerHub,pro:AuraTourUI.playerHub}[active]||renderDashboard)();
+ const availableNav=inLobby?nav.slice(0,2):nav.filter(([id])=>id!=="home");
+ $("topnav").innerHTML=availableNav.map(([id,label])=>'<button class="'+(active===id?'active':'')+'" '+(active===id?'aria-current="page" ':'')+'data-nav="'+id+'">'+label+'</button>').join("");
+ $("header-profile").innerHTML=state?'<strong>'+safeText(myClub().name)+'</strong>Jornada '+state.round+' · '+money(state.budget):'';
+ const saveLabel=careerSaveStatus?'<span id="career-save-status" role="status">'+safeText(careerSaveStatus)+'</span>':'';
+ const resume=state?'<div class="resume-career"><div><strong>'+safeText(myClub().name)+'</strong> · Temporada '+state.season+' · Jornada '+state.round+' '+saveLabel+'</div><button class="btn small" data-nav="'+(state.playerCareer?'pro':'career')+'">Continuar carrera</button></div>':saveLabel?'<p class="save-info">'+saveLabel+'</p>':'';
+ $("app").innerHTML=inLobby?resume+renderWelcome():saveLabel+({home:renderDashboard,career:renderDashboard,squad:renderSquad,market:renderMarket,calendar:renderCalendar,academy:renderAcademy,table:renderTable,champions:AuraContinental.render,tour:AuraTourUI.careerHub,pro:AuraTourUI.playerHub}[active]||renderDashboard)();
  AuraEvolution.afterRender();AuraTourUI.afterRender();
 }
 document.addEventListener("click",e=>{
@@ -317,13 +359,11 @@ document.addEventListener("click",e=>{
   if(t.dataset.buy)buy(t.dataset.buy);
   if(t.dataset.sell)sell(t.dataset.sell);
   if(t.dataset.train)train(t.dataset.train);
-  if(t.dataset.action==="new"){
-    if(state){
-      openModal("Nueva carrera","<p>¿Empezar de cero? Se perderá el progreso de esta sesión. No se guarda automáticamente.</p><button id='confirmnew' class='btn danger'>Iniciar nueva carrera</button>");
-      $("confirmnew").onclick=()=>{state=null;lobby=true;screen="home";selected="barcelona";selectedCompetition="laliga";calendarRound=null;AuraCareerUI.reset();AuraProgressionUI.reset();AuraTourUI.reset();closeModal();render()};
-    }else document.querySelector(".competition-picker")?.scrollIntoView({behavior:"smooth"});
+  if(t.dataset.action==="new"){lobby=true;AuraEvolution.setMode("career");render();window.scrollTo(0,0);}
+  if(t.dataset.action==="start"){
+    const club=selected,league=selectedCompetition;
+    beginCareer(()=>createGame(club,league));
   }
-  if(t.dataset.action==="start"){state=createGame(selected);lobby=false;AuraCareerUI.reset();AuraProgressionUI.reset();AuraSquad.ensure(state);AuraProgression.initialize(state);calendarRound=null;screen="career";save();render();window.scrollTo(0,0)}
   if(t.dataset.action==="play")AuraContinental.advance();
   if(t.dataset.action==="real-roster")refreshRealRoster();
 });
@@ -359,7 +399,7 @@ document.addEventListener("keydown",e=>{
     if(e.shiftKey&&document.activeElement===first){e.preventDefault();last?.focus()}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first?.focus()}
   }
 });
-state=null;lobby=true;screen="home";selected="barcelona";selectedCompetition="laliga";AuraUTUI.bindRender(render);render();
+state=load();AuraUTUI.bindRender(render);render();
 if(typeof fetch==="function")World.load(clubs,Competitions.definitions,fetch).then(()=>{
-  if(!state)render();
+  if(lobby)render();
 }).catch(()=>{if(!state)render()});

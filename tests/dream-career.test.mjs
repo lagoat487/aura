@@ -60,3 +60,15 @@ test('Abandoned fixtures pay no coins and still advance the market and league',(
 test('Imported saves reject duplicate starters, invalid balance, malformed season and settings',()=>{
   for(const mutate of [s=>s.lineup[0]=s.lineup[1],s=>s.coins=-1,s=>s.league.round=99,s=>s.market.push(s.market[0]),s=>s.settings.duration=-2,s=>s.roster.push('unknown'),s=>s.league.teams[0].pts=999]){const s=career();mutate(s);assert.throws(()=>C.validateSave(s,byId));}
 });
+
+test('DREAM follows a player across rotations and reloads without spending coins',()=>{
+  const s=career(), player=byId.get(s.market.find(id=>!s.roster.includes(id))), coins=s.coins;
+  assert.equal(C.toggleWatch(s,player),true);
+  C.rotateMarket(s,players);
+  const restored=C.validateSave(JSON.parse(JSON.stringify(s)),byId);
+  assert.deepEqual(restored.watchlist,[player.id]);
+  assert.equal(restored.coins,coins);
+  assert.equal(C.toggleWatch(restored,player),false);
+  delete restored.watchlist;
+  assert.deepEqual(C.validateSave(restored,byId).watchlist,[]);
+});
