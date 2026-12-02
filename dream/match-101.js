@@ -1,27 +1,30 @@
 import * as THREE from './vendor/three.module.min.js';
-import { FootballSimulation, FIELD } from './football.js';
+import { FootballSimulation, FIELD } from './football.js?v=27';
 import { VisionFrame } from './vision-adapter.js';
 
 const $=q=>document.querySelector(q),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const escapeText=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export class SoccerMatch {
-  constructor({state,byId,opponent,home,onFinish,onExit}){
+  constructor({state,byId,opponent,home,onFinish,onExit,scenario}){
     this.state=state;this.home=home;this.opponent=opponent;this.onFinish=onFinish;this.onExit=onExit;this.input={x:0,z:0,sprint:false};this.keys=new Set();this.listeners=[];this.playerMeshes=[];this.disposed=false;this.didFinish=false;this.toastTimer=null;this.frame=0;this.fpsFrames=0;this.fpsStart=0;
+    this.padIndex=null;this.padButtons=[];this.scenario=scenario;this.lastDraw=0;
     const roster=state.lineup.map(id=>byId.get(id));
-    this.sim=new FootballSimulation({roster,formation:state.formation,opponentRating:opponent.rating,duration:state.settings.duration,difficulty:state.settings.difficulty,seed:state.seed+state.played*103,onEvent:e=>this.event(e)});
+    this.sim=new FootballSimulation({roster,formation:state.formation,opponentRating:opponent.rating,duration:state.settings.duration,difficulty:state.settings.difficulty,seed:state.seed+state.played*103,onEvent:e=>this.event(e),scenario});
   }
   start(){
     $('#home-short').textContent=this.home?'DREAM':this.opponent.name.split(' ').filter(x=>x.length>2)[0]?.slice(0,7).toUpperCase()||'RIVAL';
     $('#away-short').textContent=this.home?this.opponent.name.split(' ').filter(x=>x.length>2)[0]?.slice(0,7).toUpperCase()||'RIVAL':'DREAM';
-    $('#match-score').innerHTML='0 <i>:</i> 0';$('#match-clock').textContent='00:00';$('#match-overlay').hidden=true;
+    const [ours,theirs]=this.sim.score;
+    $('#match-score').innerHTML=this.home?ours+' <i>:</i> '+theirs:theirs+' <i>:</i> '+ours;
+    $('#match-clock').textContent=String(Math.floor(this.sim.virtualMinute)).padStart(2,'0')+':00';$('#match-overlay').hidden=true;
     this.createScene();this.bindControls();this.resize();this.lastTime=performance.now();this.frame=requestAnimationFrame(t=>this.loop(t));
-    this.showEvent('¡A JUGAR!','Tu club, tu historia.',1800);
+    this.showEvent(this.scenario?.name||'¡A JUGAR!',this.scenario?.brief||'',1800);
   }
   listen(target,type,fn,options){target.addEventListener(type,fn,options);this.listeners.push(()=>target.removeEventListener(type,fn,options));}
   createScene(){
     if(typeof AuraGraphics!=='undefined'){
       const container=$('#match-canvas'),settings=this.state.settings;
-      const options={home:{id:'dream',name:this.state.clubName,colors:['#baff57','#173a30','#f3f8e9']},away:{id:'dream-rival',name:this.opponent.name,colors:['#61a6de','#152d49','#f1f3f7']},quality:settings.quality||'high',stadium:settings.stadium||'night',weather:'clear',camera:settings.camera};
+      const options={home:{id:'dream',name:this.state.clubName,colors:this.state.matchColors??['#baff57','#173a30','#f3f8e9']},away:{id:'dream-rival',name:this.opponent.name,colors:['#e89e6c','#502a23','#ffecdf']},quality:settings.quality||'high',stadium:settings.stadium||'night',weather:'clear',camera:settings.camera};
       container.replaceChildren();
       options.onStatus=status=>{$('#match-quality').textContent=status.mode==='compatible'?'VISTA COMPATIBLE':status.recovered?'3D · EFECTOS SIMPLIFICADOS':'3D ACELERADO ACTIVO';};
       if(typeof AuraMatchRenderer!=='undefined')this.shared=AuraMatchRenderer.create(container,options);
@@ -126,8 +129,22 @@ export class SoccerMatch {
   ballTexture(){const c=document.createElement('canvas');c.width=512;c.height=256;const x=c.getContext('2d');x.fillStyle='#f3f5ef';x.fillRect(0,0,512,256);for(let r=0;r<4;r++)for(let col=0;col<8;col++){const px=col*72+(r%2)*35,py=r*78;x.beginPath();for(let k=0;k<5;k++){const angle=k/5*Math.PI*2;x.lineTo(px+20*Math.cos(angle),py+20*Math.sin(angle));}x.closePath();x.fillStyle='#162a2c';x.fill();x.strokeStyle='#a4aaa5';x.stroke();}return new THREE.CanvasTexture(c);}
   resize(){if(this.shared){this.shared.resize();return;}const width=window.innerWidth,height=window.innerHeight;this.camera.aspect=width/height;this.camera.updateProjectionMatrix();if(this.software)this.software.resize(width,height);else this.renderer.setSize(width,height);}
   bindControls(){
-    const block=['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','KeyE','KeyQ','ShiftLeft','ShiftRight'];
-    this.listen(window,'keydown',e=>{if(block.includes(e.code))e.preventDefault();if(e.repeat)return;this.keys.add(e.code);if(e.code==='Escape'){this.sim.paused?this.resume():this.pause();return;}if(this.sim.paused||this.sim.finished)return;if(e.code==='Space')this.sim.shoot();if(e.code==='KeyE')this.sim.pass((this.aim||this.input).x,(this.aim||this.input).z);if(e.code==='KeyQ')this.sim.switchPlayer();});
+    const block=['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','KeyE','KeyQ','KeyJ','KeyK','KeyL','KeyV','ShiftLeft','ShiftRight'];
+    this.listen(window,'keydown',e=>{
+      if(e.metaKey||e.ctrlKey||e.altKey)return;
+      if(this.sim.paused&&e.target.closest?.('button')&&e.code==='Space')return;
+      if(block.includes(e.code))e.preventDefault();
+      if(e.repeat)return;
+      this.keys.add(e.code);
+      if(e.code==='Escape'){this.sim.paused?this.resume():this.pause();return;}
+      if(this.sim.paused||this.sim.finished)return;
+      const {x,z}=this.aim||this.input;
+      if(e.code==='Space'||e.code==='KeyK')this.sim.shoot();
+      if(e.code==='KeyE'||e.code==='KeyJ')this.sim.pass(x,z);
+      if(e.code==='KeyL')this.sim.loft(x,z);
+      if(e.code==='KeyV')this.sim.tackle();
+      if(e.code==='KeyQ')this.sim.switchPlayer();
+    });
     this.listen(window,'keyup',e=>{this.keys.delete(e.code);});
     this.listen(window,'resize',()=>this.resize());
     this.listen(window,'blur',()=>{this.keys.clear();if(!this.sim.finished)this.pause();});
@@ -152,13 +169,51 @@ export class SoccerMatch {
     else if(e.type==='save')this.showEvent('¡PARADÓN!','El portero se queda con el balón.',1100);
     else if(e.type==='end')this.finish();
   }
+  readPad(){
+    let pads;
+    try{pads=navigator.getGamepads?.()??[];}catch{return null;}
+    const pad=Array.from(pads).find(candidate=>candidate?.connected&&candidate.mapping==='standard');
+    if(!pad){this.padIndex=null;this.padButtons=[];return null;}
+    const buttons=pad.buttons.map(button=>button.pressed);
+    if(this.padIndex!==pad.index){this.padIndex=pad.index;this.padButtons=buttons;}
+    const axis=value=>Math.abs(value??0)>.18?value:0;
+    const pressed=index=>buttons[index]&&!this.padButtons[index];
+    const commands={pass:pressed(0),shoot:pressed(2),lob:pressed(3),tackle:pressed(1),change:pressed(4),pause:pressed(9)};
+    this.padButtons=buttons;
+    return {x:axis(pad.axes[0]),z:axis(pad.axes[1]),sprint:buttons[7],commands};
+  }
+  padActions(commands){
+    if(!commands)return;
+    if(commands.pause)this.sim.paused?this.resume():this.pause();
+    if(this.sim.paused||this.sim.finished||this.renderFailed)return;
+    const {x,z}=this.aim;
+    if(commands.pass)this.sim.pass(x,z);
+    if(commands.shoot)this.sim.shoot();
+    if(commands.lob)this.sim.loft(x,z);
+    if(commands.tackle)this.sim.tackle();
+    if(commands.change)this.sim.switchPlayer();
+  }
   loop(now){
     if(this.disposed)return;const dt=Math.min((now-this.lastTime)/1000,.05);this.lastTime=now;
-    this.fpsStart=this.fpsStart||now;this.fpsFrames++;if(now-this.fpsStart>=1000){const fps=$('#match-fps');if(fps)fps.textContent=Math.round(this.fpsFrames*1000/(now-this.fpsStart))+' FPS';this.fpsStart=now;this.fpsFrames=0;}
+    const pad=this.readPad();
     this.input.x=this.joy?.active?this.joy.x:(this.keys.has('KeyD')||this.keys.has('ArrowRight')?1:0)-(this.keys.has('KeyA')||this.keys.has('ArrowLeft')?1:0);
     this.input.z=this.joy?.active?this.joy.z:(this.keys.has('KeyS')||this.keys.has('ArrowDown')?1:0)-(this.keys.has('KeyW')||this.keys.has('ArrowUp')?1:0);
-    this.input.sprint=!!this.touchSprint||this.keys.has('ShiftLeft')||this.keys.has('ShiftRight');
-    this.aim=this.shared?.mapInput?this.shared.mapInput(this.input):this.input;this.sim.update(dt,this.aim);if(!this.renderFailed)try{this.draw(dt);}catch{this.renderFailed=true;this.sim.paused=true;this.keys.clear();$('#match-overlay').hidden=false;$('#match-overlay').innerHTML='<div class="match-modal"><h2>LA IMAGEN SE INTERRUMPIÓ</h2><p>El partido está en pausa. Puedes reintentar los gráficos o volver al menú y retomar este encuentro.</p><button class="btn primary" data-match="retry-render">REINTENTAR GRÁFICOS</button><button class="btn secondary" data-match="exit">VOLVER AL MENÚ</button></div>';}this.frame=requestAnimationFrame(t=>this.loop(t));
+    if(pad&&(pad.x||pad.z)&&!this.joy?.active){this.input.x=pad.x;this.input.z=pad.z;}
+    this.input.sprint=!!pad?.sprint||!!this.touchSprint||this.keys.has('ShiftLeft')||this.keys.has('ShiftRight');
+    this.aim=this.shared?.mapInput?this.shared.mapInput(this.input):this.input;
+    this.padActions(pad?.commands);
+    this.sim.update(dt,this.aim);
+    if(!this.renderFailed&&(!this.state.settings.macProfile||now-this.lastDraw>=16))try{
+      const drawDelta=this.lastDraw?Math.min((now-this.lastDraw)/1000,.05):dt;
+      this.lastDraw=now;
+      this.draw(drawDelta);
+      this.fpsStart=this.fpsStart||now;this.fpsFrames++;
+      if(now-this.fpsStart>=1000){$('#match-fps').textContent=Math.round(this.fpsFrames*1000/(now-this.fpsStart))+' FPS';this.fpsStart=now;this.fpsFrames=0;}
+    }catch{
+      this.renderFailed=true;this.sim.paused=true;this.keys.clear();$('#match-overlay').hidden=false;
+      $('#match-overlay').innerHTML='<div class="match-modal"><h2>LA IMAGEN SE INTERRUMPIÓ</h2><p>El partido está en pausa. Puedes reintentar los gráficos o volver al menú y retomar este encuentro.</p><button class="btn primary" data-match="retry-render">REINTENTAR GRÁFICOS</button><button class="btn secondary" data-match="exit">VOLVER AL MENÚ</button></div>';
+    }
+    this.frame=requestAnimationFrame(t=>this.loop(t));
   }
   draw(dt){
     if(this.shared){this.shared.render(this.visionFrame.update(this.sim),this.inspect?'portrait':this.state.settings.camera,performance.now());}else{
@@ -177,20 +232,20 @@ export class SoccerMatch {
     $('#controlled-name').textContent=controlled.name;$('#controlled-number').textContent=controlled.index+1;$('#stamina-bar').style.width=(controlled.stamina*100)+'%';$('.attack-indicator').innerHTML=`ATACAS HACIA LA ${this.sim.attack===1?'DERECHA <span>→</span>':'IZQUIERDA <span>←</span>'}`;this.drawMinimap();
   }
   drawMinimap(){const c=$('#minimap'),ctx=c.getContext('2d'),w=c.width,h=c.height,px=x=>(x+55)/110*w,pz=z=>(z+36)/72*h;ctx.clearRect(0,0,w,h);ctx.strokeStyle='#c4e1cf66';ctx.lineWidth=1;ctx.strokeRect(px(-52.5),pz(-34),105/110*w,68/72*h);ctx.beginPath();ctx.moveTo(w/2,3);ctx.lineTo(w/2,h-3);ctx.stroke();ctx.beginPath();ctx.ellipse(w/2,h/2,w*9.15/110,h*9.15/72,0,0,Math.PI*2);ctx.stroke();for(const p of this.sim.players){ctx.fillStyle=p===this.sim.selected?'#fff':p.team===0?'#c5ff49':'#71b4ed';ctx.beginPath();ctx.arc(px(p.x),pz(p.z),p===this.sim.selected?3.3:2.1,0,Math.PI*2);ctx.fill();}ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(px(this.sim.ball.x),pz(this.sim.ball.z),2,0,Math.PI*2);ctx.fill();}
-  pause(){if(this.sim.finished||this.disposed||this.renderFailed)return;this.inspect=false;this.sim.paused=true;this.keys.clear();this.touchSprint=false;$('#match-overlay').hidden=false;$('#match-overlay').innerHTML=`<div class="match-modal"><span class="eyebrow">TÓMATE UN RESPIRO</span><h2>PARTIDO EN PAUSA</h2><p>WASD o flechas para moverte. Espacio para tirar o robar. E para pasar. Q para cambiar. Shift para correr.<br>En celular usa el joystick y los botones A, B y C.</p><button class="btn primary" data-match="resume">SEGUIR JUGANDO</button><button class="btn secondary" data-match="inspect">VER JUGADOR EN PRIMER PLANO</button><button class="btn secondary" data-match="abandon">ABANDONAR PARTIDO</button></div>`;}
+  pause(){if(this.sim.finished||this.disposed||this.renderFailed)return;this.inspect=false;this.sim.paused=true;this.keys.clear();this.touchSprint=false;$('#match-overlay').hidden=false;$('#match-overlay').innerHTML=`<div class="match-modal"><h2>Partido en pausa</h2><p>WASD para moverte · E/J pase · Espacio/K tiro · L pase alto · Q cambiar. Con mando usa ✕ para pasar, □ para tirar y Options para pausar.</p><button class="btn primary" data-match="resume">SEGUIR JUGANDO</button><button class="btn secondary" data-match="inspect">VER JUGADOR EN PRIMER PLANO</button><button class="btn secondary" data-match="abandon">ABANDONAR PARTIDO</button></div>`;}
   resume(){if(this.sim.finished||this.disposed||this.renderFailed)return;this.inspect=false;this.sim.paused=false;this.keys.clear();this.lastTime=performance.now();$('#match-overlay').hidden=true;}
   confirmAbandon(){
-    $('#match-overlay').innerHTML='<div class="match-modal"><h2>¿ABANDONAR EL PARTIDO?</h2><p>Se registrará una derrota mínima de 0–3, sin recompensa. El mercado cambiará. Si recargas la página, el mismo partido queda pendiente sin resultado.</p><button class="btn primary" data-match="resume">SEGUIR JUGANDO</button><button class="btn danger" data-match="confirm-abandon">CONFIRMAR ABANDONO</button></div>';
+    $('#match-overlay').innerHTML='<div class="match-modal"><h2>¿ABANDONAR EL PARTIDO?</h2><p>Abandonar registra una derrota de al menos 0–3. Si vuelves al menú, podrás retomar el encuentro pendiente.</p><button class="btn primary" data-match="resume">SEGUIR JUGANDO</button><button class="btn secondary" data-match="exit">Volver al menú</button><button class="btn danger" data-match="confirm-abandon">Confirmar abandono</button></div>';
   }
   abandon(){if(this.didFinish)return;this.sim.score=[0,Math.max(3,this.sim.score[1])];this.sim.finished=true;this.finish('abandoned');}
   finish(mode='3d'){
     if(this.didFinish)return;this.didFinish=true;
     let record;
-    try{record=this.onFinish({id:this.state.pending.id,homeGoals:this.home?this.sim.score[0]:this.sim.score[1],awayGoals:this.home?this.sim.score[1]:this.sim.score[0],mode,shots:this.sim.shots});}
+    try{record=this.onFinish({id:this.state.pending.id,homeGoals:this.home?this.sim.score[0]:this.sim.score[1],awayGoals:this.home?this.sim.score[1]:this.sim.score[0],mode,shots:this.sim.shots,scorers:this.sim.scorers});}
     catch(e){this.didFinish=false;this.sim.paused=true;$('#match-overlay').hidden=false;$('#match-overlay').innerHTML=`<div class="match-modal"><h2>NO PUDIMOS GUARDAR EL RESULTADO</h2><p>${escapeText(e.message)}</p><button class="btn primary" data-match="exit">VOLVER AL MENÚ</button></div>`;return;}
     clearTimeout(this.toastTimer);$('#match-event').style.opacity='0';$('#match-overlay').hidden=false;
     const title=record.ourGoals>record.theirGoals?'¡VICTORIA!':record.ourGoals===record.theirGoals?'EMPATE':'VOLVEREMOS MÁS FUERTES';
-    $('#match-overlay').innerHTML=`<div class="match-modal"><span class="eyebrow">${mode==='abandoned'?'PARTIDO ABANDONADO':'FINAL DEL PARTIDO'} · JORNADA ${record.round}</span><h2>${title}</h2><div class="result-score">${record.ourGoals}–${record.theirGoals}</div><p>${escapeText(this.state.clubName)} vs ${escapeText(this.opponent.name)}</p><div class="match-detail-stat"><span>Disparos</span><strong>${this.sim.shots[0]} – ${this.sim.shots[1]}</strong></div><p class="reward-line"><span class="coin">A</span> +${record.reward.toLocaleString('es-EC')} monedas</p><p>Ocho nuevas ofertas te esperan en el mercado.</p><button class="btn primary" data-match="market">VER NUEVOS FICHAJES →</button><button class="btn secondary" data-match="exit">VOLVER AL CLUB</button></div>`;
+    $('#match-overlay').innerHTML=`<div class="match-modal"><span class="eyebrow">${mode==='abandoned'?'PARTIDO ABANDONADO':'FINAL DEL PARTIDO'} · ${escapeText(record.name??("Jornada "+record.round))}</span><h2>${title}</h2><div class="result-score">${record.ourGoals}–${record.theirGoals}</div><p>${escapeText(this.state.clubName)} vs ${escapeText(this.opponent.name)}</p><div class="match-detail-stat"><span>Disparos</span><strong>${this.sim.shots[0]} – ${this.sim.shots[1]}</strong></div><p class="reward-line"><span class="coin">A</span> +${record.reward.toLocaleString('es-EC')} monedas</p><button class="btn primary" data-match="market">Ver mercado</button><button class="btn secondary" data-match="exit">VOLVER AL CLUB</button></div>`;
   }
   destroy(){this.shared?.dispose();this.disposed=true;cancelAnimationFrame(this.frame);clearTimeout(this.toastTimer);this.listeners.forEach(off=>off());const textures=new Set(),geometries=new Set(),materials=new Set();this.scene?.traverse(obj=>{if(obj.geometry)geometries.add(obj.geometry);for(const mat of Array.isArray(obj.material)?obj.material:obj.material?[obj.material]:[]){materials.add(mat);for(const v of Object.values(mat))if(v?.isTexture)textures.add(v);}});textures.forEach(t=>t.dispose());geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());this.renderer?.dispose();$('#match-canvas').replaceChildren();$('#match-overlay').hidden=true;$('#match-event').innerHTML='';$('#joystick-knob').style.transform='';}
 }

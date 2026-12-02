@@ -5,6 +5,8 @@ export const DIVISIONS = ['División Élite', 'División Legendaria', 'División
 export const FORMATIONS = {
   '4-3-3': ['GK','LB','CB','CB','RB','CM','CDM','CM','LW','ST','RW'],
   '4-4-2': ['GK','LB','CB','CB','RB','LM','CM','CM','RM','ST','ST'],
+  '4-1-3-2': ['GK','LB','CB','CB','RB','CDM','LM','CAM','RM','ST','ST'],
+  '4-2-3-1': ['GK','LB','CB','CB','RB','CDM','CDM','LM','CAM','RM','ST'],
   '3-5-2': ['GK','CB','CB','CB','LM','CM','CDM','CM','RM','ST','ST'],
 };
 export const POSITION_ES = {GK:'POR',RB:'LD',RWB:'CAD',CB:'DFC',LB:'LI',LWB:'CAI',CDM:'MCD',CM:'MC',CAM:'MCO',RM:'MD',LM:'MI',RW:'ED',LW:'EI',ST:'DC',CF:'SD'};
@@ -83,7 +85,8 @@ export function scout(s,p) {
   if(s.roster.includes(p.id))throw Error('Este jugador ya está en tu club.');
   if(s.market.includes(p.id))throw Error('Ya está disponible en Fichajes.');
   if(s.coins<200)throw Error('Contactar cuesta 200 monedas.');
-  s.coins-=200;s.market[s.market.length-1]=p.id;
+  const slot=s.market.findLastIndex(id=>id!==s.clubProgress?.lockedOffer);
+  s.coins-=200;s.market[slot]=p.id;
 }
 export function release(s,p){
   if(!s.roster.includes(p.id))throw Error('Este jugador no pertenece a tu club.');
@@ -130,7 +133,8 @@ export function finishMatch(s,result,players,byId){
   const win=ourGoals>theirGoals,draw=ourGoals===theirGoals;
   const reward=result.mode==='abandoned'?0:350+(win?500:draw?200:0)+Math.min(ourGoals,10)*45+s.stadium*50;
   s.coins+=reward;s.played++;
-  const record={id:p.id,season:s.season,round:s.league.round+1,opponent:f.opponent.name,home:p.home,homeGoals,awayGoals,ourGoals,theirGoals,reward,mode:result.mode||'3d',shots:result.shots||[0,0]};
+  const record={id:p.id,season:s.season,round:s.league.round+1,opponent:f.opponent.name,home:p.home,homeGoals,awayGoals,ourGoals,theirGoals,reward,mode:result.mode||'3d',shots:result.shots||[0,0],
+    scorers:Array.isArray(result.scorers)?result.scorers.filter(id=>s.lineup.includes(id)).slice(0,ourGoals):[]};
   s.history.unshift(record);s.history=s.history.slice(0,100);s.league.results.push(roundResults);s.league.round++;s.league.complete=s.league.round>=14;s.pending=null;
   rotateMarket(s,players);return record;
 }
