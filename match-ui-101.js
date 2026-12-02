@@ -385,6 +385,7 @@ const AuraArena=(()=>{
       if(game.phase==='finished')finish();s.raf=requestAnimationFrame(frame);
     }
     s.dispose=dispose;node.querySelectorAll('.scoreboard-team i').forEach((stripe,i)=>stripe.style.background=graphics.kits[i][0]);sound('whistle');find('arena-camera-label').textContent=cameraNames[settings.camera];find('arena-camera-label').classList.add('visible');s.cameraNotice=performance.now()+2500;node.focus();s.raf=requestAnimationFrame(frame);
+    globalThis.AuraActivity?.markPlayed();
   }
   return {controlGuide,team,preMatch,start,isRunning:()=>!!session,getSession:()=>session,settings};
 })();

@@ -158,6 +158,7 @@ function playMatch(suppliedScore=null,matchDetails=null) {
   } else {
     score=suppliedScore||simulateFixture(fixture.home,fixture.away); state.round++;
   }
+  if(!suppliedScore)globalThis.AuraActivity?.markPlayed();
   const g1=home?score.home:score.away, g2=home?score.away:score.home;
   if(state.version===1) {
     state.goals+=g1; state.against+=g2;

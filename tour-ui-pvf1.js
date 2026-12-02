@@ -265,7 +265,13 @@ const AuraTourUI=(()=>{
         else notify(result.error);
       }
       if(action==='cup-create'){createCup();render();}
-      if(action==='cup-sim'){const cup=currentCup();if(cup){T.advanceCup(cup);saveFriendlyCups();render();}}
+      if(action==='cup-sim'){
+        const cup=currentCup();
+        if(cup){
+          if(T.advanceCup(cup))globalThis.AuraActivity?.markPlayed();
+          saveFriendlyCups();render();
+        }
+      }
       if(action==='cup-finish'){
         const cup=currentCup();if(cup&&!cup.champion){
           for(let n=0;n<6&&!cup.champion;n++)T.advanceCup(cup);
@@ -296,7 +302,10 @@ const AuraTourUI=(()=>{
           AuraStreetSim.rest(streetCircuit,id=>getClub(id).rating):
           [AuraStreetSim.next(streetCircuit,getClub(streetCircuit.home).rating,
              getClub(AuraStreetCircuit.next(streetCircuit)).rating)].filter(Boolean);
-        if(results.length){saveStreetCircuit();render();notify("Circuito VOLTA: "+results.length+" partido(s) simulados.");}
+        if(results.length){
+          globalThis.AuraActivity?.markPlayed();
+          saveStreetCircuit();render();notify("Circuito VOLTA: "+results.length+" partido(s) simulados.");
+        }
         return true;
       }
       if(action==='street-play'||action==='street-circuit-play'){

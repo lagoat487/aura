@@ -451,6 +451,7 @@ const AuraEvolution=(()=>{
       if(!skillSession)return true;
       const result=AuraSkillGames.take(skillSession,skillAim,skillPower);
       if(!result)return true;
+      globalThis.AuraActivity?.markPlayed();
       skillFeedback="Intento "+skillSession.turn+": +"+result.points+" puntos."+
         (skillSession.kind==="keeping"?" El disparo fue hacia "+AuraSkillGames.names[result.target.lane]+".":"");
       if(result.finished){skillBest=AuraSkillGames.finish(skillBest,skillSession)||skillBest;skillFeedback+=" Medalla: "+result.medal+".";}
@@ -534,7 +535,10 @@ const AuraEvolution=(()=>{
     if(d.evo==="quick-rivalry-sim"||d.evo==="quick-rivalry-sim-all"){
       if(AuraArena.isRunning()){notify("Termina el partido activo antes de simular.");return true;}
       const results=AuraModeSimulation.simulateRivalry(quickRivalry,d.evo==="quick-rivalry-sim-all");
-      if(results.length){persistModes();render();notify("Rivalidad: "+results.length+" partido(s) simulados.");}
+      if(results.length){
+        globalThis.AuraActivity?.markPlayed();
+        persistModes();render();notify("Rivalidad: "+results.length+" partido(s) simulados.");
+      }
       return true;
     }
     if(d.evo==="quick-penalty-new"){
@@ -549,6 +553,7 @@ const AuraEvolution=(()=>{
       if(AuraArena.isRunning()||!penaltyChallenge)return true;
       const shot=AuraPenaltyChallenge.kick(penaltyChallenge,d.penaltyDir);
       if(shot){
+        globalThis.AuraActivity?.markPlayed();
         persistPenalty();
         if(penaltyChallenge.status==="finished"){
           try{if(typeof localStorage!=="undefined"){
@@ -570,7 +575,10 @@ const AuraEvolution=(()=>{
     if(d.evo==="draft-sim"||d.evo==="draft-sim-all"){
       if(AuraArena.isRunning()){notify("Termina el partido activo antes de simular.");return true;}
       const results=AuraModeSimulation.simulateDraft(draft,id=>getClub(id).rating,d.evo==="draft-sim-all");
-      if(results.length){persistModes();render();notify("Draft XI: "+results.length+" eliminatoria(s) simuladas.");}
+      if(results.length){
+        globalThis.AuraActivity?.markPlayed();
+        persistModes();render();notify("Draft XI: "+results.length+" eliminatoria(s) simuladas.");
+      }
       return true;
     }
     if(d.evo==="career-play")playCareer();return true;

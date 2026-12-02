@@ -24,6 +24,7 @@ const AuraContinental=(()=>{
     settleSpectators(state);const f=next(state);
     if(!f||f.kind==='league'){playMatch(score,details);return;}
     const c=state.champions,round=C.next(c),resultRound=C.advance(c,simulator(state),score),result=resultRound.matches.find(m=>m.id===f.id),home=f.home===state.club,g1=home?result.score.home:result.score.away,g2=home?result.score.away:result.score.home;
+    if(!score)globalThis.AuraActivity?.markPlayed();
     const participants=details?.participants?.[0]||AuraSquad.ensure(state).xi;
     const names=AuraSquad.players(state).filter(p=>p.pos!=='POR');
     const scorers=details?.goals?details.goals.filter(g=>g.team===0).map(g=>g.name):Array.from({length:g1},()=>names[Math.floor(Math.random()*names.length)]?.name||'Jugador');

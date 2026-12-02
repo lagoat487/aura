@@ -10,7 +10,7 @@ test("mobile.html is a separate production entry to eight independent mode scree
  assert.match(mobile,/8 modos separados/);
  assert.match(mobile,/href="\.\/mode-hub\.css(?:\?[^"\s]*)?"/);
  assert.match(mobile,/src="\.\/evolution-ui-99-control2\.js(?:\?[^"\s]*)?"/);
- assert.match(mobile,/src="\.\/game-99\.js\?v=10\.2"/);
+ assert.match(mobile,/src="\.\/game-99\.js\?v=10\.2-players"/);
  const assets=html=>Array.from(html.matchAll(/(?:src|href)="\.\/([^"?#]+)/g),m=>m[1]);
  assert.deepEqual(assets(mobile),assets(desktop),"mobile must load the same game code and assets");
  assert.match(read("evolution-ui.js"),/function modeHub\(\)/);

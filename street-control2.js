@@ -187,6 +187,7 @@
       raf=requestAnimationFrame(frame);
     }
     live={game:g,close};node.focus();raf=requestAnimationFrame(frame);
+    globalThis.AuraActivity?.markPlayed();
   }
   return {create,step,action,result,finalReport,open,isRunning:()=>!!live,getSession:()=>live};
 });
