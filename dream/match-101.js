@@ -29,7 +29,7 @@ export class SoccerMatch {
       options.onStatus=status=>{$('#match-quality').textContent=status.mode==='compatible'?'VISTA COMPATIBLE':status.recovered?'3D · EFECTOS SIMPLIFICADOS':'3D ACELERADO ACTIVO';};
       if(typeof AuraMatchRenderer!=='undefined')this.shared=AuraMatchRenderer.create(container,options);
       else try{this.shared=AuraGraphics.create(container,options);}catch{this.shared=AuraGraphics.fallback(container,{...options,quality:'medium'});}
-      this.visionFrame=new VisionFrame();$('#match-quality').textContent=this.shared.fallback?'VISTA COMPATIBLE':'ARENA NEXT 10.0';
+      this.visionFrame=new VisionFrame();$('#match-quality').textContent=this.shared.fallback?'VISTA COMPATIBLE':'ARENA NEXT';
       if(this.shared.renderer&&typeof AuraMatchRenderer==='undefined')this.listen(this.shared.renderer.domElement,'webglcontextlost',e=>{e.preventDefault();this.pause();this.showEvent('3D INTERRUMPIDO','Sal del partido y vuelve a entrar para recuperar la imagen.',5000);});
       return;
     }

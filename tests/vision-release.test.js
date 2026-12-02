@@ -24,6 +24,10 @@ test('the stadium presentation stylesheet has a fresh CDN path in both entries',
 });
 
 test('the current release ships its UI, match engine and career save in dependency order',()=>{
+ const match = read('match-ui-101.js');
+ assert.match(match,/AURA \/ VISION 10\.2/);
+ assert.match(match,/>10\.2 · NEXT</);
+
  for(const entry of ['index.html','mobile.html','play.html']){
   const html=read(entry);
   assert.match(html,/<title>AURA 27 · VISION 10\.2/);

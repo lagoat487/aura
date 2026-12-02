@@ -156,7 +156,7 @@ async function play3D(){
   try{
     const pending=beginFixture(plan);
     persist();
-    const {SoccerMatch}=await import('./match-101.js?v=27-club');
+    const {SoccerMatch}=await import('./match-101.js?v=27-vision102');
     const roster=new Map(s.lineup.map(id=>[id,{...getPlayer(id),condition:Club.condition(s,id)}]));
     const matchState={...s,pending,matchColors:Club.KITS[s.clubProgress.kit].colors,settings:{...s.settings}};
     const active=new SoccerMatch({state:matchState,byId:roster,opponent:f.opponent,home:f.home,
