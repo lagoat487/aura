@@ -1,6 +1,6 @@
-import * as C from './career.js?v=27';
-import * as Club from './club-progress-27.js';
-import { clubViews } from './club-views-27.js';
+import * as C from './career.js?v=27-fluido';
+import * as Club from './club-progress-27.js?v=27-fluido';
+import { clubViews } from './club-views-27.js?v=27-fluido';
 
 const $=q=>document.querySelector(q), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>new Intl.NumberFormat('es-EC').format(n);
@@ -156,9 +156,10 @@ async function play3D(){
   try{
     const pending=beginFixture(plan);
     persist();
-    const {SoccerMatch}=await import('./match-101.js?v=27-vision102');
-    const roster=new Map(s.lineup.map(id=>[id,{...getPlayer(id),condition:Club.condition(s,id)}]));
-    const matchState={...s,pending,matchColors:Club.KITS[s.clubProgress.kit].colors,settings:{...s.settings}};
+    const {SoccerMatch}=await import('./match-101.js?v=27-vision102-fluido');
+    const {bench}=Club.benchPlayers(s,{get:getPlayer});
+    const roster=new Map([...s.lineup,...bench].map(id=>[id,{...getPlayer(id),condition:Club.condition(s,id)}]));
+    const matchState={...s,pending,bench,matchColors:Club.KITS[s.clubProgress.kit].colors,settings:{...s.settings}};
     const active=new SoccerMatch({state:matchState,byId:roster,opponent:f.opponent,home:f.home,
       scenario:plan.kind==='scenario'?f:undefined,onFinish:result=>recordMatch(result,plan),
       onExit:()=>{match?.destroy();match=null;$('#match-screen').hidden=true;document.body.style.overflow='';render();}});
@@ -199,7 +200,7 @@ function showSettings(){
     <div class="field-row"><label>Dificultad<select name="difficulty">${options([['easy','Fácil'],['normal','Normal'],['hard','Difícil']],s.settings.difficulty)}</select></label>
     <label>Duración<select name="duration">${options([[90,'1:30'],[120,'2:00'],[180,'3:00']],s.settings.duration)}</select></label></div>
     <div class="field-row"><label>Cámara<select name="camera">${options([['broadcast','TV · Transmisión'],['stadium','Arena Next · Pro Live'],['tele','Tele · Cercana'],['immersive','Campo · Ras de césped'],['wide','Panorámica']],s.settings.camera)}</select></label>
-    <label>Gráficos<select name="quality">${options([['low','Rendimiento'],['medium','Equilibrado'],['high','Alto'],['ultra','Ultra']],s.settings.quality)}</select></label></div>
+    <label>Gráficos<select name="quality">${options([['fluid','Fluido · objetivo 60 FPS'],['low','Rendimiento'],['medium','Equilibrado'],['high','Alto'],['ultra','Ultra']],s.settings.quality)}</select></label></div>
     <div class="field-row"><label>Ambiente<select name="stadium">${options([['night','Noche'],['sunset','Atardecer'],['day','Día']],s.settings.stadium)}</select></label>
     <label class="check-option"><input type="checkbox" name="macProfile" ${s.settings.macProfile?'checked':''}> Limitar renderizado a 60 FPS</label></div>
     <div class="inline-actions">${btn('Aplicar perfil Mac','mac-profile')}<button type="submit" class="btn primary">Guardar ajustes</button></div></form>
@@ -224,7 +225,7 @@ function showSettings(){
 }
 function macProfile(){
   const form=$('#settings-form');
-  form.elements.namedItem('quality').value='high';
+  form.elements.namedItem('quality').value='fluid';
   form.elements.namedItem('camera').value='stadium';
   form.elements.namedItem('macProfile').checked=true;
   toast('Perfil Mac seleccionado. Guarda los ajustes para aplicarlo.');
@@ -376,7 +377,7 @@ async function boot(){
     try{
       savedRaw=localStorage.getItem(C.SAVE_KEY);
       s=savedRaw?C.validateSave(JSON.parse(savedRaw),byId):C.newCareer(players);
-      if(!savedRaw&&/Mac/.test(navigator.userAgent)){s.settings.macProfile=true;s.settings.camera='stadium';}
+      if(!savedRaw&&/Mac/.test(navigator.userAgent)){s.settings.macProfile=true;s.settings.camera='stadium';s.settings.quality='fluid';}
     }
     catch{let raw;try{raw=localStorage.getItem(C.SAVE_KEY);if(raw)localStorage.setItem(C.SAVE_KEY+'_recovery_'+Date.now(),raw);}catch{}s=C.newCareer(players);toast('No se pudo cargar la partida. Conservamos una copia de recuperación cuando el navegador lo permite.',true);}
     Club.restoreClub(s);

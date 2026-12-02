@@ -143,3 +143,16 @@ test("Club World Cup respects 8+8 regional quota, selected club and unique parti
     assert.throws(()=>Tour.clubWorldEntrants(copy,chosen,zone),/Se necesitan/);
   }
 });
+
+test("Player career progression uses played match ratings and goals exactly once",()=>{
+  const g=career(),player=g.rosters.a[9];Tour.startPlayer(g,player.id);
+  Comp.simulateNextRound(g.competition,()=>({home:1,away:1}));g.round=1;
+  g.history.unshift({season:g.season,round:1,scorers:[player.name],match:{
+    participants:[[player.id]],players:[{id:player.id,team:0,rating:8.5,goals:1}],
+  }});
+  Tour.afterRound(g,Squad);
+  assert.equal(g.playerCareer.lastRating,8.5);
+  assert.equal(g.playerCareer.goals,1);
+  assert.equal(g.playerCareer.xp,70);
+  assert.equal(Tour.afterRound(g,Squad),null);
+});

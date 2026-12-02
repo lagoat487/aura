@@ -39,8 +39,8 @@
       if(active?.node===node&&node?.isConnected)return;
       release();
       if(!node)return;
-      // AuraMatchUI is a global lexical binding from a classic script.
-      const ui=typeof AuraMatchUI!=='undefined'?AuraMatchUI:null;
+      // The match controller is a global lexical binding from a classic script.
+      const ui=typeof AuraArena!=='undefined'?AuraArena:null;
       const session=ui?.getSession?.();
       if(!session||session.node!==node||typeof session.graphics?.render!=='function')return;
       const graphics=session.graphics,meter=createMeter();
@@ -64,13 +64,14 @@
         // This timestamp comes from the *actual match* requestAnimationFrame.
         // Count only completed calls to graphics.render, not an independent loop.
         const now=Number(args[2]);
-        if(doc.hidden||!node.isConnected)return value;
+        if(value===false||doc.hidden||!node.isConnected)return value;
         const sample=meter.push(now);
         if(sample&&(!lastLabel||now-lastLabel>=400)){
           const quality=String(ui.settings?.quality||'').toUpperCase();
           button.textContent=sample.fps+' FPS';
           button.dataset.level=sample.fps>=55?'high':sample.fps>=30?'medium':'low';
-          detail.textContent=sample.ms+' ms/fotograma · '+(graphics.fallback?'Compatible':'WebGL')+(quality?' · '+quality:'');
+          const detailScale=quality==='FLUID'?' · Resolución '+Math.round((graphics.renderScale??1)*100)+' %':'';
+          detail.textContent=sample.ms+' ms/fotograma · '+(graphics.fallback?'Compatible':'WebGL')+(quality==='FLUID'?' · Objetivo 60 FPS':quality?' · '+quality:'')+detailScale;
           lastLabel=now;
         }
         return value;

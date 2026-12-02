@@ -28,11 +28,12 @@ const AuraGraphics=(()=>{
     const N=typeof AuraNext!=='undefined'?AuraNext:null;
     const T=THREE,P=AuraPresentation,M=typeof AuraMaterials!=='undefined'?AuraMaterials:null,L=typeof AuraLook!=='undefined'?AuraLook:null,lighting=N?N.lighting(options.stadium,options.weather):L?L.light(options.stadium,options.weather):null,quality=options.quality||'medium',preview=!!options.preview;
     const F=typeof AuraFaces!=='undefined'?AuraFaces:null,FM=typeof AuraFaceMasks!=='undefined'?AuraFaceMasks:null;
-    const low=quality==='low',ultra=quality==='ultra',high=ultra||quality==='high';
+    const low=quality==='low',ultra=quality==='ultra',fluid=quality==='fluid',high=ultra||quality==='high';
+    const shadows=!low&&!fluid;
     const raining=options.weather==='rain',day=options.stadium==='day',sunset=options.stadium==='sunset';
     const profile={pixel:ultra?2:high?1.75:low?1:1.5,texture:ultra?4096:low?1024:2048,rows:ultra?16:high?13:low?5:9,columns:ultra?172:high?150:low?76:124};
     let renderer;
-    try{renderer=new T.WebGLRenderer({antialias:!low,alpha:false,powerPreference:'high-performance'});}
+    try{renderer=new T.WebGLRenderer({antialias:shadows,alpha:false,powerPreference:'high-performance'});}
     catch(error){
       // Retry the normal browser GPU choice before assuming that all 3D is unavailable.
       try{renderer=new T.WebGLRenderer({antialias:false,alpha:false,powerPreference:'default'});}
@@ -41,10 +42,10 @@ const AuraGraphics=(()=>{
     const basePixelRatio=N?N.budget(quality,container.clientWidth,container.clientHeight,globalThis.devicePixelRatio||1):Math.min(globalThis.devicePixelRatio||1,profile.pixel);
     renderer.setPixelRatio(basePixelRatio);renderer.outputColorSpace=T.SRGBColorSpace;
     renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=lighting?.exposure??(day?1.08:sunset?1.14:1.22);
-    renderer.shadowMap.enabled=!low;renderer.shadowMap.type=T.PCFSoftShadowMap;
-    renderer.domElement.setAttribute('aria-label','AURA 10.0 Arena Next: estadio nuevo, césped y jugadores animados');
+    renderer.shadowMap.enabled=shadows;renderer.shadowMap.type=T.PCFSoftShadowMap;
+    renderer.domElement.setAttribute('aria-label','AURA 10.2: estadio y partido en 3D');
     container.appendChild(renderer.domElement);
-    const scene=new T.Scene(),camera=new T.PerspectiveCamera(44,1,.1,440);
+    const scene=new T.Scene(),camera=new T.PerspectiveCamera(44,1,.1,440),cameraTarget=new T.Vector3();
     scene.background=new T.Color(lighting?.sky??(raining?(day?0x758087:0x182431):day?0x9ebac8:sunset?0x59576b:0x0b1425));
     scene.fog=new T.Fog(scene.background,raining?90:155,raining?240:350);
     const textures=new Set(),geometries=new Set(),materials=new Set(),skeletons=new Set(),geometryCache=new Map(),materialCache=new Map();
@@ -77,7 +78,7 @@ const AuraGraphics=(()=>{
       ctx.putImageData(pixels,0,0);skinNormal=texture(c,false);skinNormal.wrapS=skinNormal.wrapT=T.RepeatWrapping;skinNormal.repeat.set(9,9);return skinNormal;
     }
     function skinMaterial(color,extra={}){
-      if(!N)return material(color,extra);
+      if(!N||fluid)return material(color,{roughness:.61,...extra});
       const m=new T.MeshPhysicalMaterial({color,roughness:.58,clearcoat:.16,clearcoatRoughness:.5,normalMap:skinDetail(),normalScale:new T.Vector2(.20,.20),...extra});materials.add(m);return m;
     }
     function faceMaterial(key){
@@ -93,12 +94,12 @@ const AuraGraphics=(()=>{
     scene.add(new T.HemisphereLight(day?0xd7eaff:sunset?0xf5d9c1:0xbacdea,0x25301e,lighting?.ambient??(day?1.25:.78)));
     const sun=new T.DirectionalLight(lighting?.keyColor??(raining?0xe2e9ef:sunset?0xffd3a3:0xfff8ed),lighting?.key??(day?2.7:2.6));
     sun.position.set(day?-38:-24,day?62:48,day?30:-25);scene.add(sun);
-    if(!low){sun.castShadow=true;sun.shadow.mapSize.set(ultra?3072:high?2048:1024,ultra?3072:high?2048:1024);
+    if(shadows){sun.castShadow=true;sun.shadow.mapSize.set(ultra?3072:high?2048:1024,ultra?3072:high?2048:1024);
       Object.assign(sun.shadow.camera,{left:-66,right:66,top:49,bottom:-49,near:1,far:150});sun.shadow.bias=-.00018;sun.shadow.normalBias=.035;sun.shadow.radius=3;}
     // Follow the action so shadow texels cover the players rather than the whole empty pitch.
     const shadowTarget=new T.Object3D();scene.add(shadowTarget);sun.target=shadowTarget;
     const shadowReach=high?29:39;
-    if(!low)Object.assign(sun.shadow.camera,{left:-shadowReach,right:shadowReach,top:shadowReach,bottom:-shadowReach});
+    if(shadows)Object.assign(sun.shadow.camera,{left:-shadowReach,right:shadowReach,top:shadowReach,bottom:-shadowReach});
     const fill=new T.DirectionalLight(day?0xbdd9fc:0xd5e3ff,lighting?.fill??(day?.5:.42));fill.position.set(32,34,35);scene.add(fill);
     const rim=new T.DirectionalLight(lighting?.rimColor??0xd2e4ff,lighting?.rim??.62);rim.position.set(0,24,-44);scene.add(rim);
     box(270,1.2,210,material(0x132329),0,-.8,0);
@@ -124,7 +125,7 @@ const AuraGraphics=(()=>{
     const fibres=canvas(256,256),fc=fibres.getContext('2d');fc.fillStyle='#808080';fc.fillRect(0,0,256,256);
     for(let i=0;i<12000;i++){fc.fillStyle=rnd()>.5?'#afafaf':'#505050';fc.fillRect(rnd()*256,rnd()*256,.7,.6+rnd()*4);}
     const fibreMap=texture(fibres,false);fibreMap.wrapS=fibreMap.wrapT=T.RepeatWrapping;fibreMap.repeat.set(75,49);
-    const pitch=mesh(geometry('pitch',()=>new T.PlaneGeometry(105,68)),material(0xffffff,{map:turfMap,bumpMap:low?null:fibreMap,bumpScale:raining?.026:.052,roughness:raining?.58:.96}),0,.015,0);
+    const pitch=mesh(geometry('pitch',()=>new T.PlaneGeometry(105,68)),material(0xffffff,{map:turfMap,bumpMap:low||fluid?null:fibreMap,bumpScale:raining?.026:.052,roughness:raining?.58:.96}),0,.015,0);
     pitch.rotation.x=-Math.PI/2;pitch.receiveShadow=true;
     if(N&&!low){
       const normalCanvas=canvas(512,512),nc=normalCanvas.getContext('2d');nc.fillStyle='#8080ff';nc.fillRect(0,0,512,512);
@@ -272,7 +273,7 @@ const AuraGraphics=(()=>{
     function updateFlags(time){
       for(const flag of supporterFlags){
         flag.mesh.visible=P.flagVisible(flag.position,cameraState);
-        if(!flag.mesh.visible||flag.time===time)continue;flag.time=time;
+        if(!flag.mesh.visible||flag.time===time||(fluid&&flag.time!==null&&time>=flag.time&&time-flag.time<1/24))continue;flag.time=time;
         const a=flag.geometry.attributes.position.array;
         for(let i=0;i<a.length;i+=3){const u=(flag.base[i]+1.3)/2.6,v=(flag.base[i+1]+.75)/1.5;a[i+1]=flag.base[i+1]-.09*u*u;a[i+2]=P.flagWave(u,v,time,flag.phase);}
         flag.geometry.attributes.position.needsUpdate=true;flag.geometry.computeVertexNormals();
@@ -444,35 +445,52 @@ const AuraGraphics=(()=>{
     const ballShadowMat=basic({map:shadowMat.map,transparent:true,depthWrite:false,toneMapped:false});
     const ballShadow=mesh(geometry('ball-shadow',()=>new T.PlaneGeometry(.7,.7)),ballShadowMat,0,.04,0);ballShadow.rotation.x=-Math.PI/2;let ballSpin=null;
     // Real geometry gives the close camera a grass silhouette without burdening low/medium.
-    let nearGrass=null,grassCell='';
+    let nearGrass=null;
     if(high&&!preview){
       const blade=new T.BufferGeometry();blade.setAttribute('position',new T.Float32BufferAttribute([-.009,0,0,.009,0,0,.012,.105,.026,0,0,-.009,0,0,.009,-.02,.083,.007],3));blade.computeVertexNormals();
       nearGrass=new T.InstancedMesh(blade,material(N?0x527b31:0x638847,{side:T.DoubleSide,roughness:1}),N?(ultra?14000:7000):(ultra?6000:2600));nearGrass.name='near-turf-blades';nearGrass.frustumCulled=false;nearGrass.receiveShadow=true;scene.add(nearGrass);geometries.add(blade);
+      const bladeColors=[0x628442,0x80984f,0x4b733a,0x6a8946];
+      for(let i=0;i<nearGrass.count;i++){
+        const x=((i*.61803398875)%1-.5)*24,z=((i*.754877666)%1-.5)*20;
+        const edge=Math.max(0,1-Math.max(Math.abs(x)/12,Math.abs(z)/10));
+        dummy.position.set(x,.017,z);
+        dummy.rotation.set(0,i*2.39996,0);
+        dummy.scale.set(1,(edge*.7+.3)*(.6+(i%11)/16),1);
+        dummy.updateMatrix();nearGrass.setMatrixAt(i,dummy.matrix);
+        nearGrass.setColorAt(i,color.set(bladeColors[i%bladeColors.length]));
+      }
     }
     function updateGrass(game,cam){
-      if(!nearGrass)return;nearGrass.visible=cam==='immersive'||cam==='tele'||cam==='replay'||cam==='stadium';if(!nearGrass.visible)return;
-      const x=Math.round((game?.ball.x||0)/3)*3,z=Math.round((game?.ball.z||0)/3)*3,key=x+':'+z;if(key===grassCell)return;grassCell=key;
-      for(let i=0;i<nearGrass.count;i++){
-        const u=((i*0.61803398875)%1-.5)*24,v=((i*0.754877666)%1-.5)*20,px=x+u,pz=z+v;
-        const inside=Math.abs(px)<52.4&&Math.abs(pz)<33.9,edge=Math.max(0,1-Math.max(Math.abs(u)/12,Math.abs(v)/10));
-        dummy.position.set(px,.017,pz);dummy.rotation.set(0,i*2.39996,0);dummy.scale.set(1,inside?(edge*.7+.3)*(.6+(i%11)/16):0,1);dummy.updateMatrix();nearGrass.setMatrixAt(i,dummy.matrix);
-        color.set([0x628442,0x80984f,0x4b733a,0x6a8946][i%4]);nearGrass.setColorAt(i,color);
-      }nearGrass.instanceMatrix.needsUpdate=true;if(nearGrass.instanceColor)nearGrass.instanceColor.needsUpdate=true;
+      if(!nearGrass)return;
+      nearGrass.visible=cam==='immersive'||cam==='tele'||cam==='replay'||cam==='stadium';
+      if(!nearGrass.visible)return;
+      const x=Math.max(-40.4,Math.min(40.4,game?.ball.x||0));
+      const z=Math.max(-23.9,Math.min(23.9,game?.ball.z||0));
+      nearGrass.position.set(x,0,z);
     }
     function indicator(color){const ring=mesh(geometry('selection-ring',()=>new T.RingGeometry(.59,.65,48)),basic({color,side:T.DoubleSide,transparent:true,opacity:.9}));ring.rotation.x=-Math.PI/2;
       const marker=mesh(geometry('selection-marker',()=>new T.ConeGeometry(.16,.27,3)),basic({color}));marker.rotation.z=Math.PI;return {ring,marker};}
     const selection=indicator(0x45e5e5),awaySelection=indicator(0xad9aff);
-    const rainCount=!preview&&raining?(low?100:ultra?650:350):0,rainCoords=new Float32Array(rainCount*6);let rainGeometry=null;
+    const rainCount=!preview&&raining?(fluid?150:low?100:ultra?650:350):0,rainCoords=new Float32Array(rainCount*6);let rainGeometry=null;
     if(rainCount){rainGeometry=new T.BufferGeometry();geometries.add(rainGeometry);rainGeometry.setAttribute('position',new T.BufferAttribute(rainCoords,3));const rm=new T.LineBasicMaterial({color:0xd5e3ef,transparent:true,opacity:.3,depthWrite:false,fog:false});materials.add(rm);const rain=new T.LineSegments(rainGeometry,rm);rain.frustumCulled=false;scene.add(rain);}
-    function updateRain(now){if(!rainGeometry)return;const t=now*.001;for(let i=0;i<rainCount;i++){const u=(i*97.73)%109-54.5,z=(i*43.37)%68-34,y=((i*1.37-t*(12+i%6))%25+25)%25,at=i*6;rainCoords.set([u,y,z,u-.22,y+.85,z-.12],at);}rainGeometry.attributes.position.needsUpdate=true;}
+    let lastRain=-Infinity;
+    function updateRain(now){if(!rainGeometry||(fluid&&now-lastRain<1000/30))return;lastRain=now;const t=now*.001;for(let i=0;i<rainCount;i++){const u=(i*97.73)%109-54.5,z=(i*43.37)%68-34,y=((i*1.37-t*(12+i%6))%25+25)%25,at=i*6;rainCoords.set([u,y,z,u-.22,y+.85,z-.12],at);}rainGeometry.attributes.position.needsUpdate=true;}
     let lastTime=null,lastCamera=options.camera||'broadcast',cameraState=null,adaptiveRatio=basePixelRatio,slowFrames=0,fastFrames=0,lastVisualTime=null;
-    function optimizeResolution(ms){if(preview||low||!Number.isFinite(ms)||ms<=0)return;slowFrames=ms>28?slowFrames+1:0;fastFrames=ms<18?fastFrames+1:0;
+    let pixelCap=basePixelRatio;
+    const balance=fluid&&typeof AuraFrameBudget!=='undefined'?AuraFrameBudget.adaptiveResolution():null;
+    function optimizeResolution(ms){
+      if(balance){
+        const next=pixelCap*balance.sample(ms);
+        if(Math.abs(adaptiveRatio-next)>.002){adaptiveRatio=next;renderer.setPixelRatio(adaptiveRatio);}
+        return;
+      }
+      if(preview||low||!Number.isFinite(ms)||ms<=0)return;slowFrames=ms>28?slowFrames+1:0;fastFrames=ms<18?fastFrames+1:0;
       if(slowFrames>=35&&adaptiveRatio>Math.max(.75,basePixelRatio*.58)){adaptiveRatio=Math.max(.75,basePixelRatio*.58,adaptiveRatio-.15);renderer.setPixelRatio(adaptiveRatio);slowFrames=fastFrames=0;}
       else if(fastFrames>=180&&adaptiveRatio<basePixelRatio){adaptiveRatio=Math.min(basePixelRatio,adaptiveRatio+.1);renderer.setPixelRatio(adaptiveRatio);fastFrames=slowFrames=0;}}
     let cinema=null;
     if(typeof AuraCinema!=='undefined')try{cinema=AuraCinema.create(T,renderer,scene,camera,{quality,preview});}catch{}
     function disableEffects(){if(!cinema)return false;cinema.dispose();cinema=null;return true;}
-    function resize(){if(disposed)return;const w=Math.max(1,container.clientWidth),h=Math.max(1,container.clientHeight);if(N){const cap=N.budget(quality,w,h,globalThis.devicePixelRatio||1);if(adaptiveRatio>cap){adaptiveRatio=cap;renderer.setPixelRatio(adaptiveRatio);}}renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
+    function resize(){if(disposed)return;const w=Math.max(1,container.clientWidth),h=Math.max(1,container.clientHeight);if(N){pixelCap=N.budget(quality,w,h,globalThis.devicePixelRatio||1);const next=balance?pixelCap*balance.scale:Math.min(adaptiveRatio,pixelCap);if(next!==adaptiveRatio){adaptiveRatio=next;renderer.setPixelRatio(next);}}renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
     observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(resize):null;observer?.observe(container);resize();
     function render(game,cam=lastCamera,now=0){if(disposed)return;lastCamera=cam;const frameMs=lastTime===null?16.7:Math.max(0,now-lastTime),dt=Math.min(.1,frameMs/1000);optimizeResolution(frameMs);
       if(game){
@@ -505,7 +523,7 @@ const AuraGraphics=(()=>{
         for(const [indicator,index,enabled] of [[selection,game.controlled,true],[awaySelection,game.awayControlled,game.localTwoPlayer]]){
           const p=game.players[index];indicator.ring.visible=indicator.marker.visible=!!enabled&&!!p&&!p.sentOff;if(p){indicator.ring.position.set(p.x,.052,p.z);indicator.marker.position.set(p.x,2.26,p.z);}}
       }else {actorShadows.count=0;selection.ring.visible=selection.marker.visible=awaySelection.ring.visible=awaySelection.marker.visible=false;}
-      const desired=P.cameraFrame(game,cam,camera.aspect,preview);cameraState=P.smoothCamera(cameraState,desired,dt);camera.position.fromArray(cameraState.position);camera.lookAt(new T.Vector3().fromArray(cameraState.target));
+      const desired=P.cameraFrame(game,cam,camera.aspect,preview);cameraState=P.smoothCamera(cameraState,desired,dt);camera.position.fromArray(cameraState.position);camera.lookAt(cameraTarget.fromArray(cameraState.target));
       if(Math.abs(camera.fov-cameraState.fov)>.01){camera.fov=cameraState.fov;camera.updateProjectionMatrix();}lastTime=now;
       if(scene.fog){const distance=Math.hypot(...cameraState.position);scene.fog.near=cam==='tactical'?distance+20:(raining?90:155);scene.fog.far=cam==='tactical'?distance+160:(raining?240:350);}
       updateFlags(game?.visualTime??now*.001);cheerCrowd(N?(game?.visualTime??now*.001)*1000:now,game?.score);updateScreen(game);updateGoalNets(game);updateRain(now);updateGrass(game,cam);if(cinema)cinema.render();else renderer.render(scene,camera);
@@ -513,7 +531,7 @@ const AuraGraphics=(()=>{
     function project(p){const v=new T.Vector3(p.x,2.2,p.z).project(camera);return {x:(v.x*.5+.5)*container.clientWidth,y:(-.5*v.y+.5)*container.clientHeight,visible:v.z>-1&&v.z<1&&Math.abs(v.x)<1&&Math.abs(v.y)<1};}
     function dispose(){if(disposed)return;disposed=true;cinema?.dispose();faceLibrary?.dispose();maskLibrary?.dispose();observer?.disconnect();skeletons.forEach(s=>s.dispose());geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());
       scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();});renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();}
-    return {render,resize,dispose,disableEffects,project,mapInput:input=>P.cameraInput(input,cameraState),renderer,kits};
+    return {render,resize,dispose,disableEffects,project,mapInput:input=>P.cameraInput(input,cameraState),renderer,kits,get renderScale(){return balance?.scale??1;}};
   }
   function fallback(container,options={}){
     if(typeof AuraSoftwareGraphics!=="undefined")return AuraSoftwareGraphics.create(container,options);

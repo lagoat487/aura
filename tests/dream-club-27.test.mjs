@@ -123,3 +123,32 @@ test('daily challenges roll over at midnight in Ecuador while weekly results car
   assert.equal(Club.getTasks(s,'daily').find(task=>task.id==='daily-game').value,0);
   assert.equal(Club.getTasks(s,'weekly').find(task=>task.id==='week-games').value,1);
 });
+
+test('paused substitutions preserve the active slot, participants and match rewards',()=>{
+  const s=career(),roster=s.lineup.map(id=>byId.get(id)),sim=new FootballSimulation({roster});
+  const bench=players.filter(p=>!s.roster.includes(p.id)&&!Career.positions(p).includes('GK')).slice(0,4);
+  s.roster.push(...bench.map(p=>p.id));
+  sim.owner=sim.players[9];
+  assert.equal(sim.substitute(9,bench[0]),false);
+  sim.paused=true;
+  assert.equal(sim.substitute(0,bench[0]),false);
+  assert.equal(sim.substitute(9,{...bench[0],condition:72}),true);
+  assert.equal(sim.owner,sim.players[9]);
+  assert.equal(sim.players[9].stamina,.72);
+  assert.equal(sim.players[9].role,'ST');
+  assert.equal(sim.substitute(8,roster[9]),false);
+  assert.equal(sim.substitute(8,bench[1]),true);
+  assert.equal(sim.substitute(7,bench[2]),true);
+  assert.equal(sim.substitute(6,bench[3]),false);
+
+  const pending=Career.beginMatch(s);
+  const result={id:pending.id,homeGoals:pending.home?1:0,awayGoals:pending.home?0:1,mode:'3d',
+    scorers:[bench[0].id],participants:sim.participants};
+  const record=Career.finishMatch(s,result,players,byId);
+  Club.recordActivity(s,record);
+  assert.deepEqual(record.scorers,[bench[0].id]);
+  assert.equal(Club.condition(s,bench[0].id),91);
+  assert.equal(Club.condition(s,bench[3].id),100);
+  assert.equal(s.lineup[9],roster[9].id);
+  assert.throws(()=>Career.finishMatch(s,result,players,byId));
+});

@@ -438,7 +438,7 @@
   }
   function objectives(u){return [{id:"first",name:"El viaje empieza",current:u.played,target:1,coins:1500},{id:"store",name:"Tu primer sobre",current:u.packsOpened,target:1,coins:750},{id:"market",name:"Un nuevo fichaje",current:u.purchases,target:1,coins:1000},{id:"chem",name:"Conexiones",current:chemistry(u).total,target:18,coins:1500},{id:"wins",name:"Mentalidad ganadora",current:u.wins,target:3,coins:2500},{id:"sbc",name:"Ingeniero de plantilla",current:u.sbcs,target:1,coins:1500}].map(o=>({...o,complete:o.current>=o.target,claimed:u.objectives.includes(o.id)}));}
   function claim(u,id){const o=objectives(u).find(o=>o.id===id);if(!o||!o.complete||o.claimed)return {error:"Objetivo incompleto o ya cobrado."};u.objectives.push(id);u.coins+=o.coins;return {ok:true,coins:o.coins};}
-  function reward(u,token,result,mode='battles',difficulty=1){
+  function reward(u,token,result,mode='battles',difficulty=1,opponent=''){
     if(mode===flashback.id&&!(typeof token==="string"&&/^ut:flashback:\d+$/.test(token)))return false;
     if(typeof token==="string"&&token.startsWith("ut:flashback:")&&mode!==flashback.id)return false;
     if(mode===argentina.id||typeof token==="string"&&token.startsWith("ut:argentina:"))return false;
@@ -453,6 +453,10 @@
     }
     if(mode==='battles')u.battlePoints+=Math.round((won?900:drew?450:250)*difficulty)+Math.min(5,result.home)*40;
     if(mode==='divisions'){u.divisionPoints+=won?3:drew?1:0;if(u.divisionPoints>=9&&u.division>1){u.division--;u.divisionPoints-=9;u.coins+=1500;}}
+    if(opponent&&typeof opponent==="string"&&["battles","divisions",flashback.id].includes(mode)){
+      const history=u.recentMatches||[];
+      u.recentMatches=[{opponent:opponent.slice(0,100),mode,home:result.home,away:result.away,coins},...history].slice(0,8);
+    }
     return coins;
   }
   function claimBattles(u){if(u.battlesClaimed.includes(u.battleCycle)||u.battlePoints<1000)return {error:"Consigue al menos 1.000 puntos en esta serie."};const reward=u.battlePoints>=5000?4000:u.battlePoints>=2500?2500:1000;u.battlesClaimed.push(u.battleCycle);u.coins+=reward;u.battleCycle++;u.battlePoints=0;return {ok:true,coins:reward};}

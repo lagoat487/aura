@@ -1,5 +1,5 @@
 import * as THREE from './vendor/three.module.min.js';
-import { FootballSimulation, FIELD } from './football.js?v=27';
+import { FootballSimulation, FIELD, canEnterSlot } from './football.js?v=27-fluido';
 import { VisionFrame } from './vision-adapter.js';
 
 const $=q=>document.querySelector(q),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -8,7 +8,10 @@ export class SoccerMatch {
   constructor({state,byId,opponent,home,onFinish,onExit,scenario}){
     this.state=state;this.home=home;this.opponent=opponent;this.onFinish=onFinish;this.onExit=onExit;this.input={x:0,z:0,sprint:false};this.keys=new Set();this.listeners=[];this.playerMeshes=[];this.disposed=false;this.didFinish=false;this.toastTimer=null;this.frame=0;this.fpsFrames=0;this.fpsStart=0;
     this.padIndex=null;this.padButtons=[];this.scenario=scenario;this.lastDraw=0;
+    this.drawAt=(state.settings.macProfile||state.settings.quality==='fluid')?globalThis.AuraFrameBudget?.gate(60):null;
+    this.simulationDebt=0;this.lastHud=0;
     const roster=state.lineup.map(id=>byId.get(id));
+    this.bench=(state.bench??[]).map(id=>byId.get(id)).filter(Boolean);
     this.sim=new FootballSimulation({roster,formation:state.formation,opponentRating:opponent.rating,duration:state.settings.duration,difficulty:state.settings.difficulty,seed:state.seed+state.played*103,onEvent:e=>this.event(e),scenario});
   }
   start(){
@@ -132,7 +135,7 @@ export class SoccerMatch {
     const block=['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','KeyE','KeyQ','KeyJ','KeyK','KeyL','KeyV','ShiftLeft','ShiftRight'];
     this.listen(window,'keydown',e=>{
       if(e.metaKey||e.ctrlKey||e.altKey)return;
-      if(this.sim.paused&&e.target.closest?.('button')&&e.code==='Space')return;
+      if(this.sim.paused&&e.target.closest?.('button,select')&&e.code!=='Escape')return;
       if(block.includes(e.code))e.preventDefault();
       if(e.repeat)return;
       this.keys.add(e.code);
@@ -156,7 +159,14 @@ export class SoccerMatch {
     const update=e=>{const r=joy.getBoundingClientRect(),dx=e.clientX-r.left-r.width/2,dz=e.clientY-r.top-r.height/2,d=Math.hypot(dx,dz)||1,max=r.width*.32,scale=Math.min(d,max)/d;this.joy={active:true,x:dx*scale/max,z:dz*scale/max};$('#joystick-knob').style.transform=`translate(${dx*scale}px,${dz*scale}px)`;};
     this.listen(joy,'pointerdown',e=>{e.preventDefault();joy.setPointerCapture(e.pointerId);update(e);});this.listen(joy,'pointermove',e=>{if(this.joy.active)update(e);});
     const stop=e=>{e.preventDefault();this.joy={active:false,x:0,z:0};$('#joystick-knob').style.transform='';};this.listen(joy,'pointerup',stop);this.listen(joy,'pointercancel',stop);
-    this.listen($('#match-overlay'),'click',e=>{const b=e.target.closest('[data-match]');if(!b)return;const action=b.dataset.match;if(action==='inspect'){if(this.shared?.fallback){$('#match-overlay').innerHTML='<div class="match-modal"><h2>PRIMER PLANO 3D</h2><p>El modo compatible permite jugar. El detalle del jugador necesita aceleración gráfica.</p><button class="btn primary" data-match="resume">VOLVER AL PARTIDO</button></div>';return;}this.inspect=true;this.sim.paused=true;this.keys.clear();$('#match-overlay').hidden=true;}else if(action==='retry-render'){try{this.shared?.retry();this.renderFailed=false;this.resume();}catch{}}else if(action==='resume')this.resume();else if(action==='exit')this.onExit();else if(action==='abandon')this.confirmAbandon();else if(action==='confirm-abandon')this.abandon();else if(action==='market'){this.onExit();document.querySelector('[data-nav="market"]')?.click();}});
+    this.listen($('#match-overlay'),'change',e=>{
+      if(e.target.id==='dream-sub-out')this.showSubstituteChoices();
+    });
+    this.listen($('#match-overlay'),'click',e=>{const b=e.target.closest('[data-match]');if(!b)return;const action=b.dataset.match;
+      if(action==='substitutions'){this.showSubstitutions();return;}
+      if(action==='make-substitution'){this.makeSubstitution();return;}
+      if(action==='pause'){this.pause();return;}
+      if(action==='inspect'){if(this.shared?.fallback){$('#match-overlay').innerHTML='<div class="match-modal"><h2>PRIMER PLANO 3D</h2><p>El modo compatible permite jugar. El detalle del jugador necesita aceleración gráfica.</p><button class="btn primary" data-match="resume">VOLVER AL PARTIDO</button></div>';return;}this.inspect=true;this.sim.paused=true;this.keys.clear();$('#match-overlay').hidden=true;}else if(action==='retry-render'){try{this.shared?.retry();this.renderFailed=false;this.resume();}catch{}}else if(action==='resume')this.resume();else if(action==='exit')this.onExit();else if(action==='abandon')this.confirmAbandon();else if(action==='confirm-abandon')this.abandon();else if(action==='market'){this.onExit();document.querySelector('[data-nav="market"]')?.click();}});
   }
   showEvent(title,subtitle='',duration=2400){clearTimeout(this.toastTimer);$('#match-event').innerHTML=`${escapeText(title)}${subtitle?`<small>${escapeText(subtitle)}</small>`:''}`;$('#match-event').style.opacity='1';this.toastTimer=setTimeout(()=>$('#match-event').style.opacity='0',duration);}
   event(e){
@@ -202,21 +212,26 @@ export class SoccerMatch {
     this.input.sprint=!!pad?.sprint||!!this.touchSprint||this.keys.has('ShiftLeft')||this.keys.has('ShiftRight');
     this.aim=this.shared?.mapInput?this.shared.mapInput(this.input):this.input;
     this.padActions(pad?.commands);
-    this.sim.update(dt,this.aim);
-    if(!this.renderFailed&&(!this.state.settings.macProfile||now-this.lastDraw>=16))try{
+    const tick=1/60;
+    this.simulationDebt+=dt;
+    while(this.simulationDebt>=tick){this.sim.update(tick,this.aim);this.simulationDebt-=tick;}
+    if(!this.renderFailed&&(!this.drawAt||this.drawAt(now)))try{
       const drawDelta=this.lastDraw?Math.min((now-this.lastDraw)/1000,.05):dt;
       this.lastDraw=now;
-      this.draw(drawDelta);
-      this.fpsStart=this.fpsStart||now;this.fpsFrames++;
-      if(now-this.fpsStart>=1000){$('#match-fps').textContent=Math.round(this.fpsFrames*1000/(now-this.fpsStart))+' FPS';this.fpsStart=now;this.fpsFrames=0;}
+      if(this.draw(drawDelta,now)){
+        this.fpsStart=this.fpsStart||now;this.fpsFrames++;
+        if(now-this.fpsStart>=1000){$('#match-fps').textContent=Math.round(this.fpsFrames*1000/(now-this.fpsStart))+' FPS';this.fpsStart=now;this.fpsFrames=0;}
+      }
     }catch{
       this.renderFailed=true;this.sim.paused=true;this.keys.clear();$('#match-overlay').hidden=false;
       $('#match-overlay').innerHTML='<div class="match-modal"><h2>LA IMAGEN SE INTERRUMPIÓ</h2><p>El partido está en pausa. Puedes reintentar los gráficos o volver al menú y retomar este encuentro.</p><button class="btn primary" data-match="retry-render">REINTENTAR GRÁFICOS</button><button class="btn secondary" data-match="exit">VOLVER AL MENÚ</button></div>';
     }
     this.frame=requestAnimationFrame(t=>this.loop(t));
   }
-  draw(dt){
-    if(this.shared){this.shared.render(this.visionFrame.update(this.sim),this.inspect?'portrait':this.state.settings.camera,performance.now());}else{
+  draw(dt,now){
+    if(this.shared){
+      if(this.shared.render(this.visionFrame.update(this.sim),this.inspect?'portrait':this.state.settings.camera,now)===false)return false;
+    }else{
     if(!this.software)for(let i=0;i<this.sim.players.length;i++){
       const p=this.sim.players[i],m=this.playerMeshes[i];m.group.position.set(p.x,0,p.z);const target=Math.atan2(p.dirX,p.dirZ),angle=Math.atan2(Math.sin(target-m.group.rotation.y),Math.cos(target-m.group.rotation.y));m.group.rotation.y+=angle*Math.min(1,dt*12);
       const speed=Math.hypot(p.vx,p.vz),stride=Math.sin(this.sim.time*(speed>6?13:10)+p.phase)*Math.min(.65,speed*.085);m.legs[0].rotation.x=stride;m.legs[1].rotation.x=-stride;m.arms[0].rotation.x=-stride*.8;m.arms[1].rotation.x=stride*.8;m.group.position.y=Math.abs(stride)*.08;
@@ -226,13 +241,41 @@ export class SoccerMatch {
     const portrait=window.innerHeight>window.innerWidth,wide=this.state.settings.camera==='wide',targetX=b.x*(portrait?.74:.35),height=portrait?(wide?84:66):(wide?88:65),depth=portrait?54:(wide?85:65);
     const smoothing=1-Math.exp(-dt*2);this.camera.position.lerp(new THREE.Vector3(targetX,height,depth),smoothing);this.camera.lookAt(targetX,0,b.z*.20);if(this.software)this.software.render(this.sim);else this.renderer.render(this.scene,this.camera);
     }
+    if(now-this.lastHud<80)return true;
+    this.lastHud=now;
     const controlled=this.sim.selected;
     const a=this.home?this.sim.score[0]:this.sim.score[1],c=this.home?this.sim.score[1]:this.sim.score[0];$('#match-score').innerHTML=`${a} <i>:</i> ${c}`;
     const minutes=Math.floor(this.sim.virtualMinute),secs=Math.floor((this.sim.virtualMinute-minutes)*60);$('#match-clock').textContent=`${String(minutes).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;$('#half-label').textContent=this.sim.half===1?'1.ª PARTE':'2.ª PARTE';
-    $('#controlled-name').textContent=controlled.name;$('#controlled-number').textContent=controlled.index+1;$('#stamina-bar').style.width=(controlled.stamina*100)+'%';$('.attack-indicator').innerHTML=`ATACAS HACIA LA ${this.sim.attack===1?'DERECHA <span>→</span>':'IZQUIERDA <span>←</span>'}`;this.drawMinimap();
+    $('#controlled-name').textContent=controlled.name;$('#controlled-number').textContent=controlled.index+1;$('#stamina-bar').style.width=(controlled.stamina*100)+'%';$('.attack-indicator').innerHTML=`ATACAS HACIA LA ${this.sim.attack===1?'DERECHA <span>→</span>':'IZQUIERDA <span>←</span>'}`;this.drawMinimap();return true;
   }
   drawMinimap(){const c=$('#minimap'),ctx=c.getContext('2d'),w=c.width,h=c.height,px=x=>(x+55)/110*w,pz=z=>(z+36)/72*h;ctx.clearRect(0,0,w,h);ctx.strokeStyle='#c4e1cf66';ctx.lineWidth=1;ctx.strokeRect(px(-52.5),pz(-34),105/110*w,68/72*h);ctx.beginPath();ctx.moveTo(w/2,3);ctx.lineTo(w/2,h-3);ctx.stroke();ctx.beginPath();ctx.ellipse(w/2,h/2,w*9.15/110,h*9.15/72,0,0,Math.PI*2);ctx.stroke();for(const p of this.sim.players){ctx.fillStyle=p===this.sim.selected?'#fff':p.team===0?'#c5ff49':'#71b4ed';ctx.beginPath();ctx.arc(px(p.x),pz(p.z),p===this.sim.selected?3.3:2.1,0,Math.PI*2);ctx.fill();}ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(px(this.sim.ball.x),pz(this.sim.ball.z),2,0,Math.PI*2);ctx.fill();}
-  pause(){if(this.sim.finished||this.disposed||this.renderFailed)return;this.inspect=false;this.sim.paused=true;this.keys.clear();this.touchSprint=false;$('#match-overlay').hidden=false;$('#match-overlay').innerHTML=`<div class="match-modal"><h2>Partido en pausa</h2><p>WASD para moverte · E/J pase · Espacio/K tiro · L pase alto · Q cambiar. Con mando usa ✕ para pasar, □ para tirar y Options para pausar.</p><button class="btn primary" data-match="resume">SEGUIR JUGANDO</button><button class="btn secondary" data-match="inspect">VER JUGADOR EN PRIMER PLANO</button><button class="btn secondary" data-match="abandon">ABANDONAR PARTIDO</button></div>`;}
+  pause(){if(this.sim.finished||this.disposed||this.renderFailed)return;this.inspect=false;this.sim.paused=true;this.keys.clear();this.touchSprint=false;$('#match-overlay').hidden=false;$('#match-overlay').innerHTML=`<div class="match-modal"><h2>Partido en pausa</h2><p>WASD para moverte · E/J pase · Espacio/K tiro · L pase alto · Q cambiar. Con mando usa ✕ para pasar, □ para tirar y Options para pausar.</p><button class="btn primary" data-match="resume">SEGUIR JUGANDO</button><button class="btn secondary" data-match="substitutions" ${this.bench.length&&!this.renderFailed?'':'disabled'}>CAMBIOS · ${3-this.sim.substitutions.length}/3</button><button class="btn secondary" data-match="inspect">VER JUGADOR EN PRIMER PLANO</button><button class="btn secondary" data-match="abandon">ABANDONAR PARTIDO</button></div>`;}
+  showSubstitutions(message=''){
+    const remaining=3-this.sim.substitutions.length;
+    const candidates=this.sim.players.slice(0,11).filter(p=>this.bench.some(q=>
+      !this.sim.participants.includes(q.id)&&canEnterSlot(q,p.index)));
+    const outgoing=candidates.sort((a,b)=>a.stamina-b.stamina).map(p=>
+      `<option value="${p.index}">${escapeText(p.name)} · ${Math.round(p.stamina*100)} % energía</option>`).join('');
+    const form=remaining&&outgoing?`<div class="dream-sub-fields">
+        <label>Sale<select id="dream-sub-out">${outgoing}</select></label>
+        <label>Entra<select id="dream-sub-in"></select></label></div>
+        <button class="btn primary" data-match="make-substitution">APLICAR CAMBIO</button>`:'';
+    $('#match-overlay').innerHTML=`<div class="match-modal"><h2>Cambios disponibles · ${remaining}/3</h2>
+      ${message?`<p role="status">${escapeText(message)}</p>`:''}${form||'<p>Elige Seguir jugando para volver a la cancha.</p>'}
+      <button class="btn secondary" data-match="pause">VOLVER A PAUSA</button>
+      <button class="btn secondary" data-match="resume">SEGUIR JUGANDO</button></div>`;
+    if(form){this.showSubstituteChoices();$('#dream-sub-out').focus();}
+  }
+  showSubstituteChoices(){
+    const slot=Number($('#dream-sub-out').value);
+    $('#dream-sub-in').innerHTML=this.bench.filter(p=>canEnterSlot(p,slot)&&!this.sim.participants.includes(p.id)).map(p=>
+      `<option value="${escapeText(p.id)}">${escapeText(p.name)} · ${p.overall} GRL · ${p.condition??100} % energía</option>`).join('');
+  }
+  makeSubstitution(){
+    const slot=Number($('#dream-sub-out').value),id=$('#dream-sub-in').value;
+    const candidate=this.bench.find(p=>String(p.id)===id),leaving=this.sim.players[slot];
+    this.showSubstitutions(this.sim.substitute(slot,candidate)?candidate.name+' entra por '+leaving.name+'.':'Elige un suplente disponible.');
+  }
   resume(){if(this.sim.finished||this.disposed||this.renderFailed)return;this.inspect=false;this.sim.paused=false;this.keys.clear();this.lastTime=performance.now();$('#match-overlay').hidden=true;}
   confirmAbandon(){
     $('#match-overlay').innerHTML='<div class="match-modal"><h2>¿ABANDONAR EL PARTIDO?</h2><p>Abandonar registra una derrota de al menos 0–3. Si vuelves al menú, podrás retomar el encuentro pendiente.</p><button class="btn primary" data-match="resume">SEGUIR JUGANDO</button><button class="btn secondary" data-match="exit">Volver al menú</button><button class="btn danger" data-match="confirm-abandon">Confirmar abandono</button></div>';
@@ -241,7 +284,7 @@ export class SoccerMatch {
   finish(mode='3d'){
     if(this.didFinish)return;this.didFinish=true;
     let record;
-    try{record=this.onFinish({id:this.state.pending.id,homeGoals:this.home?this.sim.score[0]:this.sim.score[1],awayGoals:this.home?this.sim.score[1]:this.sim.score[0],mode,shots:this.sim.shots,scorers:this.sim.scorers});}
+    try{record=this.onFinish({id:this.state.pending.id,homeGoals:this.home?this.sim.score[0]:this.sim.score[1],awayGoals:this.home?this.sim.score[1]:this.sim.score[0],mode,shots:this.sim.shots,scorers:this.sim.scorers,participants:this.sim.participants});}
     catch(e){this.didFinish=false;this.sim.paused=true;$('#match-overlay').hidden=false;$('#match-overlay').innerHTML=`<div class="match-modal"><h2>NO PUDIMOS GUARDAR EL RESULTADO</h2><p>${escapeText(e.message)}</p><button class="btn primary" data-match="exit">VOLVER AL MENÚ</button></div>`;return;}
     clearTimeout(this.toastTimer);$('#match-event').style.opacity='0';$('#match-overlay').hidden=false;
     const title=record.ourGoals>record.theirGoals?'¡VICTORIA!':record.ourGoals===record.theirGoals?'EMPATE':'VOLVEREMOS MÁS FUERTES';

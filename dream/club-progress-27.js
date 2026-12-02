@@ -1,4 +1,4 @@
-import * as Career from './career.js?v=27';
+import * as Career from './career.js?v=27-fluido';
 
 export const KITS = {
   aurora: { name: 'Aurora', colors: ['#b4ed59', '#192e2a', '#f4f7e8'] },
@@ -334,7 +334,7 @@ export function recordActivity(s,record) {
   if (win) bump(s,'wins');
   bump(s,'goals',record.ourGoals);
   p.xp += 55 + (win ? 25 : 0) + Math.min(20,record.ourGoals * 5);
-  const lineup = new Set(s.lineup);
+  const lineup = new Set(record.participants ?? s.lineup);
   for (const id of s.roster) p.condition[id] = Math.max(38,Math.min(100,condition(s,id) + (lineup.has(id) ? -9 : 12)));
   keepLockedOffer(s);
 }
@@ -387,7 +387,8 @@ export function finishExtra(s, result, playerPool) {
   const {kind,key} = pending;
   const ourGoals = f.home ? result.homeGoals : result.awayGoals, theirGoals = f.home ? result.awayGoals : result.homeGoals;
   const abandoned = result.mode === 'abandoned';
-  const record = {id:pending.id,name:f.name,opponent:f.opponent.name,ourGoals,theirGoals,reward:0,mode:result.mode};
+  const record = {id:pending.id,name:f.name,opponent:f.opponent.name,ourGoals,theirGoals,reward:0,mode:result.mode,
+    participants:Career.matchParticipants(s,result)};
   if (!abandoned && (kind === 'cup' || kind === 'rivals')) record.reward = 280 + (ourGoals > theirGoals ? 260 : 0);
   if (kind === 'cup') record.reward += settleCup(s,key,result);
   if (kind === 'rivals') record.reward += settleRivals(s,record) * Number(!abandoned);

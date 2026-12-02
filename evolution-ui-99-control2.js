@@ -68,11 +68,12 @@ const AuraEvolution=(()=>{
   const savedModes=typeof AuraModeProgress!=="undefined"&&typeof localStorage!=="undefined"
     ?AuraModeProgress.load(localStorage):{draft:null,rivalry:null};
   quickRivalry=savedModes.rivalry||null;
+  let friendlyResults=(savedModes.friendlies||[]).filter(row=>[row.home,row.away].every(id=>clubs.some(club=>club.id===id)));
   if(quickRivalry){quickHome=quickRivalry.home;quickAway=quickRivalry.away;}
   draft=savedModes.draft?{...savedModes.draft,pool:[]}:null;
   function persistModes(){
     try{if(typeof AuraModeProgress!=="undefined"&&typeof localStorage!=="undefined")
-      AuraModeProgress.save(localStorage,draft,quickRivalry);}catch{}
+      AuraModeProgress.save(localStorage,draft,quickRivalry,friendlyResults);}catch{}
   }
   // Penalty Challenge save lives outside Career, UT, Draft and Rivalry.
   let penaltyChallenge=null,penaltyFocus=null,penaltyHistory=[];
@@ -298,12 +299,29 @@ const AuraEvolution=(()=>{
   function availableQuickFormations(){
     return typeof AuraQuickFormations!=="undefined"?AuraQuickFormations.formations:Object.keys(AuraSquad.formations);
   }
+  function playFriendly(previous=null){
+    const fixture=previous||{home:quickHome,away:quickAway,homeFormation:quickHomeFormation,awayFormation:quickAwayFormation};
+    if(fixture.home===fixture.away){notify('Elige dos clubes distintos.');return;}
+    const home=AuraArena.team(getClub(fixture.home),null,null,fixture.homeFormation);
+    const away=AuraArena.team(getClub(fixture.away),null,null,fixture.awayFormation);
+    AuraArena.preMatch(home,away,{localFriendly:true,label:'Partido rápido',onFinish:result=>{
+      const score={home:result.home,away:result.away};
+      friendlyResults=[{home:home.id,away:away.id,homeFormation:home.formation,awayFormation:away.formation,score},...friendlyResults].slice(0,6);
+      persistModes();render();
+    }});
+  }
+  function friendlyHistory(){
+    if(!friendlyResults.length)return '';
+    return '<section class="aura-upgrade-panel"><h3>Últimos amistosos</h3><div class="aura-result-list">'+friendlyResults.map((row,index)=>
+      '<div class="aura-result-line"><span>'+text(getClub(row.home).name)+' · '+text(getClub(row.away).name)+'</span><b>'+
+      row.score.home+'–'+row.score.away+'</b>'+(index===0?'<button class="btn small" data-evo="quick-rematch">Revancha</button>':'')+'</div>').join('')+'</div></section>';
+  }
   function quickPicker(){
     const h=getClub(quickHome),a=getClub(quickAway);
     const team=(club,id,label)=>'<div class="quick-team"><span class="quick-team-label">'+label+'</span>'+badge(club,105)+'<label class="sr-only" for="'+id+'">'+label+'</label><select id="'+id+'" '+(quickRivalry?.status==='playing'?'disabled':'')+'>'+quickChoices(club.id)+'</select><label class="quick-formation-label" for="'+id+'-formation">Formación<select id="'+id+'-formation">'+availableQuickFormations().map(formation=>
         '<option value="'+formation+'" '+((id==="quick-home"?quickHomeFormation:quickAwayFormation)===formation?'selected':'')+'>'+formation+'</option>').join('')+
       '</select></label><button class="quick-roster-link" data-evo="view-roster" data-club="'+text(club.id)+'">Ver plantilla →</button><button class="quick-lineup-button" data-evo="quick-lineup" data-quick-side="'+(id==="quick-home"?"home":"away")+'">⚽ Ver once táctico →</button><div class="quick-strength"><strong>'+club.rating+'</strong><span>FORTALEZA<br>DEL CLUB</span></div><div class="quick-strength-track" aria-hidden="true"><i style="width:'+club.rating+'%"></i></div></div>';
-    return '<section class="quick-match-panel"><div class="selection-heading"><div><span class="eyebrow">02 / DIRECTO AL PARTIDO</span><h2>EL CÉSPED TE ESPERA.</h2></div><span class="pill">11 contra 11 · Tú contra la IA</span></div><div class="quick-search-bar"><label for="quick-club-search">Encuentra un equipo<input id="quick-club-search" type="search" placeholder="Busca club o ciudad…" value="'+text(quickQuery)+'" autocomplete="off"></label><span id="quick-search-status" role="status">'+quickClubs().filter(c=>!quickQuery||normal(c.name+" "+c.city).includes(normal(quickQuery))).length+' equipos en la búsqueda</span></div><div class="quick-teams">'+team(h,"quick-home","TU EQUIPO")+'<div class="quick-versus"><b aria-hidden="true">VS</b><button class="quick-swap" data-evo="quick-swap" aria-label="Intercambiar tu equipo y el rival" title="Intercambiar equipos">⇄</button></div>'+team(a,"quick-away","EL RIVAL")+'</div><div class="quick-cta"><button class="btn primary" data-evo="quick-start">Preparar partido <span>→</span></button><p>Duración, dificultad, ambiente y gráficos. El siguiente paso lo eliges tú.</p></div></section>'+rivalryPanel()+penaltyPanel()+skillPanel();
+    return '<section class="quick-match-panel"><div class="selection-heading"><div><span class="eyebrow">02 / DIRECTO AL PARTIDO</span><h2>EL CÉSPED TE ESPERA.</h2></div><span class="pill">11 contra 11 · Tú contra la IA</span></div><div class="quick-search-bar"><label for="quick-club-search">Encuentra un equipo<input id="quick-club-search" type="search" placeholder="Busca club o ciudad…" value="'+text(quickQuery)+'" autocomplete="off"></label><span id="quick-search-status" role="status">'+quickClubs().filter(c=>!quickQuery||normal(c.name+" "+c.city).includes(normal(quickQuery))).length+' equipos en la búsqueda</span></div><div class="quick-teams">'+team(h,"quick-home","TU EQUIPO")+'<div class="quick-versus"><b aria-hidden="true">VS</b><button class="quick-swap" data-evo="quick-swap" aria-label="Intercambiar tu equipo y el rival" title="Intercambiar equipos">⇄</button></div>'+team(a,"quick-away","EL RIVAL")+'</div><div class="quick-cta"><button class="btn primary" data-evo="quick-start">Preparar partido <span>→</span></button><p>Duración, dificultad, ambiente y gráficos. El siguiente paso lo eliges tú.</p></div></section>'+friendlyHistory()+rivalryPanel()+penaltyPanel()+skillPanel();
   }
   function pool(){
     if(typeof AuraRosterSync!=="undefined")return AuraRosterSync.pool();
@@ -319,7 +337,9 @@ const AuraEvolution=(()=>{
     const index=draft.players.length;if(index===11){draft.offers=[];return;}
     if(!draft.pool?.length)draft.pool=pool();
     const position=AuraSquad.formations["4-3-3"][index][0],owned=new Set(draft.players.map(p=>normal(p.name)));
-    const choices=draft.pool.filter(p=>!owned.has(normal(p.name))).sort((a,b)=>(b.overall-AuraSquad.positionPenalty(b,position)*2)-(a.overall-AuraSquad.positionPenalty(a,position)*2)).slice(0,80);
+    const choices=draft.pool.filter(p=>!owned.has(normal(p.name)))
+      .map(p=>({p,grade:p.overall-AuraSquad.positionPenalty(p,position)*2}))
+      .sort((a,b)=>b.grade-a.grade).slice(0,80).map(item=>item.p);
     const oldIds=new Set(previous.map(p=>p.id)),fresh=choices.filter(p=>!oldIds.has(p.id));
     const group=fresh.length>=5?fresh:choices;
     for(let i=group.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[group[i],group[j]]=[group[j],group[i]];}
@@ -354,15 +374,27 @@ const AuraEvolution=(()=>{
       (tournament.status==="playing"?'<button class="btn primary" data-evo="draft-play">Jugar contra '+text(club.name)+' →</button>'+
          '<button class="btn" data-evo="draft-sim">Simular eliminatoria</button>'+
          '<button class="btn" data-evo="draft-sim-all">Simular hasta terminar el Draft</button>':
-        '<button class="btn" data-evo="draft-retry">Reiniciar torneo con el mismo once →</button>')+'</section>';
+        '<button class="btn" data-evo="draft-retry">Reiniciar torneo con el mismo once →</button>')+
+      '<button class="btn" data-evo="draft-sparring">Probar el once en un amistoso</button></section>';
   }
-  function playDraftTournament(){
+  function draftLineup(rating){
+    const club={id:'aura-draft',name:'AURA Draft XI',rating};
+    const team=AuraArena.team(club,null,draft.players);
+    team.players=draft.players.map((player,index)=>({...player,overall:Math.round(AuraSquad.effective(player,team.slots[index][0]))}));
+    return team;
+  }
+  function playDraftTournament(practice=false){
     if(!draft||draft.players.length!==11)return false;
     const tournament=draft.tournament||(draft.tournament=AuraKnockout.createDraft(draft.players));
     const opponent=AuraKnockout.opponent(tournament);
+    const home=draftLineup(tournament.rating);
+    if(practice){
+      AuraArena.preMatch(home,AuraArena.team(getClub(opponent||'madrid')),{draft:true,label:'Draft XI · Amistoso'});
+      return true;
+    }
     if(!opponent)return false;
-    const round=tournament.round,c={id:"aura-draft",name:"AURA Draft XI",rating:tournament.rating};
-    AuraArena.preMatch(AuraArena.team(c,null,draft.players),AuraArena.team(getClub(opponent)),{
+    const round=tournament.round;
+    AuraArena.preMatch(home,AuraArena.team(getClub(opponent)),{
       draft:true,label:"AURA DRAFT · "+draftRounds[round],
       onFinish:result=>{
         if(draft?.tournament!==tournament||tournament.status!=="playing"||tournament.round!==round)return;
@@ -395,9 +427,16 @@ const AuraEvolution=(()=>{
     return '<section class="club-agenda" aria-label="Próximas jornadas"><div><span class="eyebrow">EN EL HORIZONTE</span><h3>Tu agenda</h3></div>'+fixtures.map(f=>{const home=f.home===state.club,rival=getClub(home?f.away:f.home);return '<button data-nav="calendar"><span>J'+f.round+' <small>'+ (home?'LOCAL':'VISITANTE')+'</small></span>'+badge(rival,27)+'<strong>'+text(rival.name)+'</strong><b aria-hidden="true">→</b></button>';}).join("")+'</section>';
   }
   function recentForm(){return state.history.slice(0,5).reverse().map(h=>'<span class="form-result '+(h.g1>h.g2?'win':h.g1===h.g2?'draw':'loss')+'">'+(h.g1>h.g2?'G':h.g1===h.g2?'E':'P')+'</span>').join("")||'<span class="muted-text">Tu temporada empieza aquí</span>';}
+  function rotationPanel(){
+    if(state.playerCareer)return '';
+    const lineup=AuraSquad.players(state),tired=lineup.filter(player=>player.fitness<80);
+    const fitness=Math.round(lineup.reduce((sum,player)=>sum+player.fitness,0)/Math.max(1,lineup.length));
+    return '<section class="aura-upgrade-panel aura-fitness"><div><h3>Estado del once</h3><p>Condición media '+fitness+
+      '% · '+tired.length+' por debajo del 80 %</p></div><button class="btn" data-evo="career-rotation">Rotar por condición</button></section>';
+  }
   function dashboard(){
     const c=myClub(),fixture=AuraContinental.next(state),op=fixture?getClub(fixture.home===state.club?fixture.away:fixture.home):null,sheet=AuraSquad.ensure(state),stars=AuraSquad.players(state).slice().sort((a,b)=>b.overall-a.overall).slice(0,3),row=seasonTable().find(x=>x.id===state.club),date=new Date(Date.UTC(state.season,7,15+state.round*7));
-    return '<div class="career-season-strip"><span>TU CLUB <b>/ AURA VISION 10.2</b></span><span>'+state.round+' DE '+totalRounds()+' JORNADAS<progress max="'+totalRounds()+'" value="'+state.round+'" aria-label="Avance de temporada"></progress></span></div><div class="career-topline"><div class="career-club-title">'+badge(c,44)+'<div><span class="eyebrow">TU CARRERA · '+state.season+'/'+String(state.season+1).slice(2)+'</span><h1>'+text(c.name)+'</h1></div></div><div class="career-date"><span>'+date.toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"})+'</span><small>Calendario de tu carrera</small></div></div><div class="career-hub"><section class="next-match-card"><div class="match-card-top"><span class="live-indicator"></span><span>'+text(fixture?.label||competitionName())+'</span><b>'+text(fixture?.phaseLabel||'TEMPORADA COMPLETADA')+'</b></div>'+(op?'<div class="next-match-title"><span>EL SIGUIENTE RETO</span><h2>EL PARTIDO<br><em>ES TUYO.</em></h2></div><div class="fixture-teams"><div>'+badge(getClub(fixture.home),55)+'<strong>'+text(getClub(fixture.home).name)+'</strong><small>LOCAL</small></div><span>VS</span><div>'+badge(getClub(fixture.away),55)+'<strong>'+text(getClub(fixture.away).name)+'</strong><small>VISITANTE</small></div></div><div class="next-match-buttons"><button class="btn primary" data-evo="career-play">Jugar partido 3D <span>→</span></button><button class="btn" data-action="play">Simular jornada →</button></div>':'<div class="next-match-title"><span>TEMPORADA COMPLETADA</span><h2>UNA HISTORIA<br><em>PARA RECORDAR.</em></h2><p>Posición final: '+rank()+'º · '+(state.wins*3+state.draws)+' puntos</p><button class="btn primary" data-action="play">Cerrar temporada →</button></div>')+'</section><aside class="career-summary"><div class="hub-stats"><div><span>POSICIÓN</span><strong>'+rank()+'<small>º</small></strong><p>'+row.pts+' puntos en '+row.p+' jornadas</p></div><div><span>PRESUPUESTO</span><strong>'+compact(state.budget)+'</strong><p>Disponible para fichajes</p></div><div><span>TU ONCE</span><strong>'+overall(state.club)+'<small> GRL</small></strong><p>'+sheet.formation+' · '+AuraSquad.players(state).length+' titulares</p></div><div><span>ÚLTIMOS PARTIDOS</span><div class="recent-form">'+recentForm()+'</div><p>'+state.wins+'G · '+state.draws+'E · '+state.losses+'P</p></div></div><div class="hub-tactics"><label for="evo-tactic">Identidad de juego<select id="evo-tactic">'+[["balanced","Equilibrado"],["possession","Posesión"],["press","Presión alta"],["counter","Contraataque"]].map(([id,label])=>'<option value="'+id+'" '+((state.tactic||"balanced")===id?'selected':'')+'>'+label+'</option>').join("")+'</select></label><p>Define los movimientos de tus compañeros en los partidos 3D.</p><button class="btn small" data-nav="squad">Ajustar once y formación →</button></div></aside></div>'+AuraContinental.summary()+AuraProgressionUI.boardSummary()+scheduleStrip()+'<div class="hub-links">'+[["squad","01","PLANTILLA","Tu talento, en su sitio."],["market","02","MERCADO","Una llamada lo cambia todo."],["academy","03","DESARROLLO","El futuro empieza en casa."],["calendar","04","CALENDARIO","Cada jornada, un nuevo reto."]].map(([id,num,title,desc])=>'<button data-nav="'+id+'"><span>'+num+'</span><h3>'+title+'</h3><p>'+desc+'</p><b>→</b></button>').join("")+'</div><div class="hub-bottom"><section class="card hub-table"><div class="panel-title"><h3>LA LUCHA POR LA CIMA</h3><button class="btn small" data-nav="table">Ver tabla →</button></div>'+tableHtml(7)+'</section><section class="club-news"><div class="panel-title"><h3>DENTRO DEL CLUB</h3><span>ACTUALIDAD</span></div>'+state.news.slice(0,4).map((n,i)=>'<article><span>0'+(i+1)+'</span><p>'+text(n)+'</p></article>').join("")+'<div class="hub-stars">'+stars.map(p=>'<span><b>'+p.overall+'</b>'+text(p.name)+'</span>').join("")+'</div></section></div><div class="career-footer-actions"><span>Tu progreso se guarda en este navegador</span><button class="btn small" data-action="new">Iniciar nueva carrera</button></div>';
+    return '<div class="career-season-strip"><span>TU CLUB <b>/ AURA VISION 10.2</b></span><span>'+state.round+' DE '+totalRounds()+' JORNADAS<progress max="'+totalRounds()+'" value="'+state.round+'" aria-label="Avance de temporada"></progress></span></div><div class="career-topline"><div class="career-club-title">'+badge(c,44)+'<div><span class="eyebrow">TU CARRERA · '+state.season+'/'+String(state.season+1).slice(2)+'</span><h1>'+text(c.name)+'</h1></div></div><div class="career-date"><span>'+date.toLocaleDateString("es-ES",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"})+'</span><small>Calendario de tu carrera</small></div></div><div class="career-hub"><section class="next-match-card"><div class="match-card-top"><span class="live-indicator"></span><span>'+text(fixture?.label||competitionName())+'</span><b>'+text(fixture?.phaseLabel||'TEMPORADA COMPLETADA')+'</b></div>'+(op?'<div class="next-match-title"><span>EL SIGUIENTE RETO</span><h2>EL PARTIDO<br><em>ES TUYO.</em></h2></div><div class="fixture-teams"><div>'+badge(getClub(fixture.home),55)+'<strong>'+text(getClub(fixture.home).name)+'</strong><small>LOCAL</small></div><span>VS</span><div>'+badge(getClub(fixture.away),55)+'<strong>'+text(getClub(fixture.away).name)+'</strong><small>VISITANTE</small></div></div><div class="next-match-buttons"><button class="btn primary" data-evo="career-play">Jugar partido 3D <span>→</span></button><button class="btn" data-action="play">Simular jornada →</button></div>':'<div class="next-match-title"><span>TEMPORADA COMPLETADA</span><h2>UNA HISTORIA<br><em>PARA RECORDAR.</em></h2><p>Posición final: '+rank()+'º · '+(state.wins*3+state.draws)+' puntos</p><button class="btn primary" data-action="play">Cerrar temporada →</button></div>')+'</section><aside class="career-summary"><div class="hub-stats"><div><span>POSICIÓN</span><strong>'+rank()+'<small>º</small></strong><p>'+row.pts+' puntos en '+row.p+' jornadas</p></div><div><span>PRESUPUESTO</span><strong>'+compact(state.budget)+'</strong><p>Disponible para fichajes</p></div><div><span>TU ONCE</span><strong>'+overall(state.club)+'<small> GRL</small></strong><p>'+sheet.formation+' · '+AuraSquad.players(state).length+' titulares</p></div><div><span>ÚLTIMOS PARTIDOS</span><div class="recent-form">'+recentForm()+'</div><p>'+state.wins+'G · '+state.draws+'E · '+state.losses+'P</p></div></div><div class="hub-tactics"><label for="evo-tactic">Identidad de juego<select id="evo-tactic">'+[["balanced","Equilibrado"],["possession","Posesión"],["press","Presión alta"],["counter","Contraataque"]].map(([id,label])=>'<option value="'+id+'" '+((state.tactic||"balanced")===id?'selected':'')+'>'+label+'</option>').join("")+'</select></label><p>Define los movimientos de tus compañeros en los partidos 3D.</p><button class="btn small" data-nav="squad">Ajustar once y formación →</button></div></aside></div>'+AuraContinental.summary()+AuraProgressionUI.boardSummary()+rotationPanel()+scheduleStrip()+'<div class="hub-links">'+[["squad","01","PLANTILLA","Tu talento, en su sitio."],["market","02","MERCADO","Una llamada lo cambia todo."],["academy","03","DESARROLLO","El futuro empieza en casa."],["calendar","04","CALENDARIO","Cada jornada, un nuevo reto."]].map(([id,num,title,desc])=>'<button data-nav="'+id+'"><span>'+num+'</span><h3>'+title+'</h3><p>'+desc+'</p><b>→</b></button>').join("")+'</div><div class="hub-bottom"><section class="card hub-table"><div class="panel-title"><h3>LA LUCHA POR LA CIMA</h3><button class="btn small" data-nav="table">Ver tabla →</button></div>'+tableHtml(7)+'</section><section class="club-news"><div class="panel-title"><h3>DENTRO DEL CLUB</h3><span>ACTUALIDAD</span></div>'+state.news.slice(0,4).map((n,i)=>'<article><span>0'+(i+1)+'</span><p>'+text(n)+'</p></article>').join("")+'<div class="hub-stars">'+stars.map(p=>'<span><b>'+p.overall+'</b>'+text(p.name)+'</span>').join("")+'</div></section></div><div class="career-footer-actions"><span>Tu progreso se guarda en este navegador</span><button class="btn small" data-action="new">Iniciar nueva carrera</button></div>';
   }
   function playCareer(){
     if(!state)return;AuraContinental.settleSpectators(state);const fixture=AuraContinental.next(state);if(!fixture){AuraContinental.advance();return;}
@@ -565,13 +604,18 @@ const AuraEvolution=(()=>{
       }
       return true;
     }
-    if(d.evo==="quick-start")try{if(quickHome===quickAway){notify("Elige dos clubes distintos para este partido.");return true;}AuraArena.preMatch(AuraArena.team(getClub(quickHome),null,null,quickHomeFormation),AuraArena.team(getClub(quickAway),null,null,quickAwayFormation),{});}catch(err){notify(err.message);}
+    if(d.evo==="quick-start"||d.evo==="quick-rematch"){
+      try{playFriendly(d.evo==="quick-rematch"?friendlyResults[0]:null);}catch(error){notify(error.message);}
+      return true;
+    }
     if(d.evo==="draft-new"){startDraft();render();}
     if(d.evo==="draft-reroll"){if(rerollDraft())render();else notify("No hay más cambios disponibles.");return true;}
     if(d.evo==="draft-retry"&&draft?.players.length===11){
       draft.tournament=AuraKnockout.createDraft(draft.players);persistModes();render();
     }
-    if(d.evo==="draft-play"&&draft?.players.length===11)playDraftTournament();
+    if(['draft-play','draft-sparring'].includes(d.evo)&&draft?.players.length===11){
+      playDraftTournament(d.evo==='draft-sparring');return true;
+    }
     if(d.evo==="draft-sim"||d.evo==="draft-sim-all"){
       if(AuraArena.isRunning()){notify("Termina el partido activo antes de simular.");return true;}
       const results=AuraModeSimulation.simulateDraft(draft,id=>getClub(id).rating,d.evo==="draft-sim-all");
@@ -579,6 +623,10 @@ const AuraEvolution=(()=>{
         globalThis.AuraActivity?.markPlayed();
         persistModes();render();notify("Draft XI: "+results.length+" eliminatoria(s) simuladas.");
       }
+      return true;
+    }
+    if(d.evo==="career-rotation"&&state&&!state.playerCareer){
+      AuraSquad.autoPick(state,true);save();render();notify('Once actualizado según posición y condición.');
       return true;
     }
     if(d.evo==="career-play")playCareer();return true;

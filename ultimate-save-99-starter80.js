@@ -44,6 +44,9 @@
     if(u.discardUndo!==undefined&&u.discardUndo!==null&&(!validPlayer(u.discardUndo.card)||typeof u.discardUndo.duplicate!=='boolean'||!Number.isInteger(u.discardUndo.slot)||u.discardUndo.slot< -1||u.discardUndo.slot>10||(u.discardUndo.duplicate&&!string(u.discardUndo.card.uid))))return false;
     for(const name of ["objectives","claimed","lastPack","battlesClaimed"]){if(!array(u[name])||u[name].length>10000)return false;}
     for(const name of ["played","wins","draws","losses","packsOpened","purchases","sbcs","battlePoints","battleCycle","divisionPoints","serial"]){if(!integer(u[name]))return false;}
+    if(u.recentMatches!==undefined&&(!array(u.recentMatches)||u.recentMatches.length>8||
+      u.recentMatches.some(m=>!m||!string(m.opponent)||m.opponent.length>100||
+        !["battles","divisions","flashback"].includes(m.mode)||!integer(m.home)||!integer(m.away)||!integer(m.coins))))return false;
     // Flashback was added after older UT saves; missing fields stay backwards-compatible.
     if(u.flashbackGiftClaimed!==undefined&&typeof u.flashbackGiftClaimed!=="boolean")return false;
     if(u.murallaGiftClaimed!==undefined&&typeof u.murallaGiftClaimed!=="boolean")return false;
@@ -95,7 +98,7 @@
   }
   function resetSnapshot(session){
     if(!session||session.club.resetId===RESET_ID)return session;
-    const club={...session.club,resetId:RESET_ID,resetByCreator:RESET_ID,coins:0,owned:[],duplicates:[],xi:Array(11).fill(null),lastPack:[],discardUndo:null,localAdminCredits:[],promoCodeUses:{'45':0,'88':0},promoCode88Claimed:false,adminGiftReceipts:[],claimed:[],objectives:[],sbcCompleted:[],serial:0,played:0,wins:0,draws:0,losses:0,packsOpened:0,purchases:0,sbcs:0,battlePoints:0,battleCycle:0,battlesClaimed:[],division:10,divisionPoints:0,magiaGiftClaimed:false,barcelonaGiftClaimed:false,murallaGiftClaimed:false,sigmaGiftClaimed:false,flashbackGiftClaimed:false,flashbackPlayed:0,flashbackWins:0,flashbackEarned:0};
+    const club={...session.club,resetId:RESET_ID,resetByCreator:RESET_ID,coins:0,owned:[],duplicates:[],recentMatches:[],xi:Array(11).fill(null),lastPack:[],discardUndo:null,localAdminCredits:[],promoCodeUses:{'45':0,'88':0},promoCode88Claimed:false,adminGiftReceipts:[],claimed:[],objectives:[],sbcCompleted:[],serial:0,played:0,wins:0,draws:0,losses:0,packsOpened:0,purchases:0,sbcs:0,battlePoints:0,battleCycle:0,battlesClaimed:[],division:10,divisionPoints:0,magiaGiftClaimed:false,barcelonaGiftClaimed:false,murallaGiftClaimed:false,sigmaGiftClaimed:false,flashbackGiftClaimed:false,flashbackPlayed:0,flashbackWins:0,flashbackEarned:0};
     return {...session,club,tab:'club',matchToken:0};
   }
   function loadCurrent(storage,snapshot,recovered,allowedFormations){

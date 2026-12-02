@@ -55,11 +55,11 @@ test("Corrupt, duplicate, oversize and blocked mode saves fail safely",()=>{
   assert.equal(Saves.save(store,{...draft,rerollsLeft:999},null),false);
   assert.equal(Saves.save(store,{...draft,offers:[player(0)],players:[player(0)]},null),false);
   assert.equal(Saves.save({setItem(){throw Error("blocked");}},draft,null),false);
-  assert.deepEqual(Saves.load({getItem(){throw Error("blocked");}}),{draft:null,rivalry:null});
+  assert.deepEqual(Saves.load({getItem(){throw Error("blocked");}}),{draft:null,rivalry:null,friendlies:[]});
   store.setItem(Saves.KEY,"{bad-json");
-  assert.deepEqual(Saves.load(store),{draft:null,rivalry:null});
+  assert.deepEqual(Saves.load(store),{draft:null,rivalry:null,friendlies:[]});
   store.setItem(Saves.KEY,"x".repeat(60001));
-  assert.deepEqual(Saves.load(store),{draft:null,rivalry:null});
+  assert.deepEqual(Saves.load(store),{draft:null,rivalry:null,friendlies:[]});
 });
 
 test("Mode library displays independent progress without mutating saves",()=>{
@@ -75,4 +75,12 @@ test("Mode library displays independent progress without mutating saves",()=>{
   assert.equal(Saves.progressLabel("street",{street:{status:"playing",results:[{},{}]}}),"CIRCUITO CALLE · 2/4 PARTIDOS");
   assert.equal(Saves.progressLabel("draft",{}),null);
   assert.equal(Saves.progressLabel("ultimate",{}),null);
+});
+
+test("Friendly history keeps six valid scorelines including the diamond formation",()=>{
+  const store=storage(),record={home:"barcelona",away:"madrid",homeFormation:"4-1-2-1-2",awayFormation:"4-3-3",score:{home:3,away:1}};
+  assert.ok(Saves.save(store,deck(),null,[{...record,score:{home:-2,away:0}},...Array(8).fill(record)]));
+  assert.deepEqual(Saves.load(store).friendlies,Array(6).fill(record));
+  assert.ok(Saves.save(store,deck(),null));
+  assert.equal(Saves.load(store).friendlies.length,6);
 });

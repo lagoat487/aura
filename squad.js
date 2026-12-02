@@ -31,7 +31,7 @@
   function effective(player,slot){
     return bound(player.overall-positionPenalty(player,slot)+((player.morale??75)-75)*.04+((player.fitness??95)-95)*.08,1,99);
   }
-  function choose(roster,formation){
+  function choose(roster,formation,fitnessWeight=0){
     const available=roster.slice(),xi=Array(11).fill(null),slots=formations[formation];
     // Specialist positions first prevents the goalkeeper or only winger being used elsewhere.
     const order=slots.map((s,i)=>i).sort((a,b)=>{
@@ -39,7 +39,13 @@
       return roster.filter(p=>positionPenalty(p,slots[a][0])===0).length-roster.filter(p=>positionPenalty(p,slots[b][0])===0).length;
     });
     for(const index of order){
-      available.sort((a,b)=>effective(b,slots[index][0])-effective(a,slots[index][0])||String(a.id).localeCompare(String(b.id)));
+      const slot=slots[index][0];
+      const mark=p=>{
+        const keeperMismatch=(p.pos==="POR")!==(slot==="POR");
+        const rotation=fitnessWeight*((p.fitness??95)-95-(keeperMismatch?140:0));
+        return effective(p,slot)+rotation;
+      };
+      available.sort((a,b)=>mark(b)-mark(a)||String(a.id).localeCompare(String(b.id)));
       const player=available.shift();if(player)xi[index]=player.id;
     }
     return xi;
@@ -88,7 +94,11 @@
     const total=xi.reduce((sum,id,i)=>sum+(id?effective(eligible.find(p=>p.id===id),slots[i][0]):fallback),0);
     return Math.round(total/slots.length);
   }
-  function autoPick(game){const sheet=ensure(game),roster=game.rosters[game.club],healthy=roster.filter(p=>!(p.injuryRounds>0));sheet.xi=choose(healthy.length>=11?healthy:roster,sheet.formation);ensure(game);return sheet}
+  function autoPick(game,rotate=false){
+    const sheet=ensure(game),roster=game.rosters[game.club],healthy=roster.filter(p=>!(p.injuryRounds>0));
+    sheet.xi=choose(healthy.length>=11?healthy:roster,sheet.formation,rotate ? .42 : 0);
+    return ensure(game);
+  }
   function setFormation(game,name){
     if(!formations[name])return false;
     const current=players(game);game.squad.formation=name;game.squad.xi=choose(current,name);ensure(game);return true;

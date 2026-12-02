@@ -21,3 +21,23 @@ test('render frame meter handles frame pacing changes rather than returning a fi
   for(let n=0;n<80;n++)result=meter.push(2000+n*1000/20)||result;
   assert.equal(result.fps,20);
 });
+
+test('the FPS panel attaches to AuraArena and only counts successful draws',()=>{
+ const fs=require('node:fs'),vm=require('node:vm');
+ const children=[];
+ const panel={append(...items){this.items=items;}};
+ const arena={isConnected:true,appendChild(node){children.push(node);}};
+ const element=()=>({dataset:{},setAttribute(){},addEventListener(){}});
+ const doc={
+  body:{},getElementById:()=>arena,addEventListener(){},
+  createElement:tag=>tag==='div'?panel:element(),
+ };
+ const graphics={render:(_game,_camera,now)=>now%40===0,fallback:true,renderScale:.75};
+ const context={document:doc,MutationObserver:class {observe(){}},
+  AuraArena:{settings:{quality:'fluid'},getSession:()=>({node:arena,graphics})}};
+ vm.runInNewContext(fs.readFileSync(require.resolve('../match-fps-99'),'utf8'),context);
+ assert.equal(children.length,1);
+ for(let now=0;now<=1040;now+=20)graphics.render(null,'stadium',now);
+ assert.equal(panel.items[0].textContent,'25 FPS');
+ assert.match(panel.items[1].textContent,/Compatible · Objetivo 60 FPS · Resolución 75 %/);
+});

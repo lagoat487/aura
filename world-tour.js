@@ -50,16 +50,20 @@
     const rng=random(hash(game.club+stamp)),fixtures=game.competition?.fixtures[game.round-1]||[],week=[];
     for(const f of fixtures){if(!f.score)continue;
       for(const [cid,gf,ga] of [[f.home,f.score.home,f.score.away],[f.away,f.score.away,f.score.home]]){
-        const roster=game.rosters[cid]||[],ids=cid===game.club?game.history?.[0]?.match?.participants?.[0]:null;
+        const last=cid===game.club?game.history?.[0]:null;
+        const match=last?.season===game.season&&last?.round===game.round?last.match:null;
+        const roster=game.rosters[cid]||[],ids=match?.participants?.[0];
+        const played=new Map((match?.players||[]).filter(line=>line.team===0).map(line=>[line.id,line]));
         const xi=ids?roster.filter(p=>ids.includes(p.id)):cid===game.club&&squadAPI?squadAPI.players(game):squadAPI?squadAPI.choose(roster,"4-3-3").map(id=>roster.find(p=>p.id===id)).filter(Boolean):roster.slice(0,11);
         if(!xi.length)continue;
         const goals={};
-        const recorded=cid===game.club?game.history?.[0]?.scorers:null;
+        const recorded=last?.scorers;
         for(let i=0;i<gf;i++){const p=recorded?.[i]?xi.find(p=>norm(p.name)===norm(recorded[i]))||weighted(xi,rng):weighted(xi,rng);goals[p.id]=(goals[p.id]||0)+1;}
         for(const p of xi){
-          const clean=ga===0&&["POR","DFC","LD","LI"].includes(p.pos),rating=Math.round(clamp(6.1+(gf>ga?.65:gf===ga?.1:-.35)+(goals[p.id]||0)*1.05+(clean?.7:0)+(rng()-.5)*.7,3,10)*10)/10;
+          const clean=ga===0&&["POR","DFC","LD","LI"].includes(p.pos),estimated=Math.round(clamp(6.1+(gf>ga?.65:gf===ga?.1:-.35)+(goals[p.id]||0)*1.05+(clean?.7:0)+(rng()-.5)*.7,3,10)*10)/10;
+          const line=played.get(p.id),rating=Number.isFinite(line?.rating)?line.rating:estimated;
           const identity={id:p.id,name:p.name,pos:p.pos,club:cid,real:p.real===true,photo:p.photo,originalId:p.originalId};
-          const row={...identity,overall:p.overall,goals:goals[p.id]||0,rating,round:game.round};week.push(row);
+          const row={...identity,overall:p.overall,goals:line?.goals??goals[p.id]??0,rating,round:game.round};week.push(row);
           const s=t.stats[p.id]||(t.stats[p.id]={...identity,appearances:0,goals:0,points:0,monthPoints:0,monthApps:0});
           s.appearances++;s.goals+=row.goals;s.points+=rating;s.monthPoints+=rating;s.monthApps++;
           if(game.playerCareer?.playerId===p.id){const pc=game.playerCareer;pc.appearances++;pc.goals+=row.goals;pc.lastRating=rating;pc.xp+=Math.round(20+Math.max(0,rating-6)*20);if(pc.xp>=100&&p.overall<p.potential){pc.xp-=100;p.overall++;}else if(p.overall>=p.potential)pc.xp=Math.min(pc.xp,99);}

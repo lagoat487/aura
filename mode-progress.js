@@ -1,4 +1,4 @@
-/* AURA independent game-mode persistence: Draft XI and Quick Rivalry.
+/* AURA independent game-mode persistence: Draft XI, Quick Rivalry and friendlies.
  * No Career or Ultimate Team state is read or changed here. */
 (function(root,factory){
   const api=factory();
@@ -51,16 +51,21 @@
     if(r.status==="finished"&&(r.champion!==(wins[0]>wins[1]?r.home:r.away)||r.results.length<2))return false;
     return true;
   }
-  function snapshot(draft,rivalry){
+  function validFriendly(match){
+    return !!(match&&safeText(match.home)&&safeText(match.away)&&match.home!==match.away&&validScore(match.score)&&
+      [match.homeFormation,match.awayFormation].every(f=>typeof f==='string'&&/^\d(?:-\d){2,4}$/.test(f)));
+  }
+  function friendlies(matches){return Array.isArray(matches)?matches.filter(validFriendly).slice(0,6):[];}
+  function snapshot(draft,rivalry,matches){
     return {version:VERSION,draft:draft?{
       players:draft.players,offers:draft.offers,rerollsLeft:draft.rerollsLeft,
       tournament:draft.tournament||null
-    }:null,rivalry:rivalry||null};
+    }:null,rivalry:rivalry||null,friendlies:friendlies(matches)};
   }
-  function save(store,draft,rivalry){
+  function save(store,draft,rivalry,matches){
     try{
       if(!store?.setItem)return false;
-      const data=snapshot(draft,rivalry);
+      const data=snapshot(draft,rivalry,matches??load(store).friendlies);
       if(!validDraft(data.draft)||!validRivalry(data.rivalry))return false;
       const json=JSON.stringify(data);
       if(json.length>MAX_BYTES)return false;
@@ -70,12 +75,12 @@
   function load(store){
     try{
       const raw=store?.getItem?.(KEY);
-      if(!raw||raw.length>MAX_BYTES)return {draft:null,rivalry:null};
+      if(!raw||raw.length>MAX_BYTES)return {draft:null,rivalry:null,friendlies:[]};
       const data=JSON.parse(raw);
-      if(data.version!==VERSION)return {draft:null,rivalry:null};
+      if(data.version!==VERSION)return {draft:null,rivalry:null,friendlies:[]};
       return {draft:validDraft(data.draft)?data.draft:null,
-        rivalry:validRivalry(data.rivalry)?data.rivalry:null};
-    }catch{return {draft:null,rivalry:null};}
+        rivalry:validRivalry(data.rivalry)?data.rivalry:null,friendlies:friendlies(data.friendlies)};
+    }catch{return {draft:null,rivalry:null,friendlies:[]};}
   }
   // Informational labels for the independent mode library; this never changes saves.
   function progressLabel(mode,ctx={}){

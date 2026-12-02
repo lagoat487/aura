@@ -4,7 +4,7 @@
  const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
  function point(a,rx,rz,y){const c=Math.cos(a),s=Math.sin(a);return [Math.sign(c)*Math.pow(Math.abs(c),.57)*rx,y,Math.sign(s)*Math.pow(Math.abs(s),.57)*rz];}
  function lighting(stadium,weather){const day=stadium==='day',sunset=stadium==='sunset',rain=weather==='rain';return {exposure:day?1.02:sunset?1.04:1.03,ambient:day?.82:.55,key:day?2.65:sunset?2.15:1.18,fill:day?.42:.38,rim:day?.65:1.15,sky:rain?0x3b4d59:day?0x9abac9:sunset?0x55556a:0x070d18,keyColor:sunset?0xffd8b3:0xf0f4ff,rimColor:0xc6dcff};}
- function budget(quality,width,height,dpr=1){const maxPixels=quality==='ultra'?3600000:quality==='high'?2400000:quality==='low'?1000000:1600000,ceiling=quality==='ultra'?1.8:quality==='high'?1.5:1.25;return Math.max(.1,Math.min(Number.isFinite(dpr)&&dpr>0?dpr:1,ceiling,Math.sqrt(maxPixels/Math.max(1,(Number.isFinite(width)&&width>0?width:1)*(Number.isFinite(height)&&height>0?height:1)))));}
+ function budget(quality,width,height,dpr=1){const maxPixels=quality==='ultra'?3600000:quality==='high'?2400000:quality==='low'?1000000:quality==='fluid'?1800000:1600000,ceiling=quality==='ultra'?1.8:quality==='high'?1.5:quality==='fluid'?1.12:1.25;return Math.max(.1,Math.min(Number.isFinite(dpr)&&dpr>0?dpr:1,ceiling,Math.sqrt(maxPixels/Math.max(1,(Number.isFinite(width)&&width>0?width:1)*(Number.isFinite(height)&&height>0?height:1)))));}
  function cameraFrame(game,mode,aspect,preview){
   if(preview)return null;
   if(mode==='portrait'){
@@ -33,29 +33,30 @@
   const mats=[material(0x263b49,{roughness:.91}),material(0x172b3c,{metalness:.5,roughness:.48}),material(day?0x84979f:0x283e53,{metalness:.24,roughness:.62,side:T.DoubleSide}),steel,material(0x101c28),material(0xdbeaff,{emissive:0xc7e1ff,emissiveIntensity:day?.4:2.2,roughness:.4})];
   const arena=mesh(g,mats);arena.name='arena-next-blender';arena.receiveShadow=true;arena.castShadow=options.quality!=='low';
   // Crowd is instanced in the bowl, with aisles rather than repeated photographs.
-  const low=options.quality==='low',ultra=options.quality==='ultra',rows=options.preview?3:low?4:ultra?9:7,columns=options.preview?180:low?320:ultra?660:500,places=[];
+  const low=options.quality==='low',ultra=options.quality==='ultra',fluid=options.quality==='fluid';
+  const rows=options.preview?3:low||fluid?4:ultra?9:7,columns=options.preview?180:fluid?260:low?320:ultra?660:500,places=[];
   for(let tier=0;tier<3;tier++)for(let row=0;row<rows;row++)for(let i=0;i<columns;i++){
    if(i%32<2||(i*37+row*17)%101<4)continue;
    const a=(i+.5)/columns*Math.PI*2,r=(row+.5)/rows*8;
    places.push([...point(a,65+tier*9+r,45+tier*7+r*.795,1.35+tier*5.7+r*.548),a]);
   }
-  const crowdMat=material(0xffffff,{roughness:.95}),bodies=new T.InstancedMesh(geometry('next-fan-body',()=>new T.CylinderGeometry(.165,.14,.45,5)),crowdMat,places.length),heads=new T.InstancedMesh(geometry('next-fan-head',()=>new T.SphereGeometry(.115,6,4)),crowdMat,places.length);
+  const crowdMat=material(0xffffff,{roughness:.95}),bodies=new T.InstancedMesh(geometry('next-fan-body',()=>new T.CylinderGeometry(.165,.14,.45,5)),crowdMat,places.length),heads=new T.InstancedMesh(geometry('next-fan-head',()=>new T.SphereGeometry(.115,fluid?5:6,fluid?3:4)),crowdMat,places.length);
   bodies.name='arena-next-crowd';heads.name='arena-next-crowd-heads';scene.add(bodies,heads);
   const dummy=new T.Object3D(),color=new T.Color(),shirts=[0x8da9be,0xc5cdd0,0x354b68,0xa5274b,0x48687c,0x21364b,0xb7b3a4,0x274d6c],skins=[0xc29a7f,0x9c7459,0xddbd9b,0x805c47];
   function fan(i,bounce=0){const [x,y,z,a]=places[i];dummy.position.set(x,y+.36+bounce,z);dummy.rotation.set(0,-a+Math.PI/2,0);dummy.scale.set(1,1+(i%7)*.018,1);dummy.updateMatrix();bodies.setMatrixAt(i,dummy.matrix);dummy.position.y=y+.71+bounce;dummy.scale.set(1,1.06,1);dummy.updateMatrix();heads.setMatrixAt(i,dummy.matrix);}
   places.forEach((p,i)=>{fan(i);color.set(shirts[(i*13+Math.floor(p[0]))&7]);bodies.setColorAt(i,color);color.set(skins[i%4]);heads.setColorAt(i,color);});
   // Real local light sources; only the main key light casts dynamic shadows.
-  for(const x of [-46,46])for(const z of [-32,32]){const light=new T.SpotLight(0xe3edff,day?220:3900,160,.66,.65,2);light.position.set(x,22,z);light.target.position.set(x*.2,0,z*.15);light.name='arena-next-floodlight';scene.add(light,light.target);}
+  for(const x of [-46,46])for(const z of [-32,32]){if(fluid&&Math.sign(x)!==Math.sign(z))continue;const light=new T.SpotLight(0xe3edff,day?220:3900,160,.66,.65,2);light.position.set(x,22,z);light.target.position.set(x*.2,0,z*.15);light.name='arena-next-floodlight';scene.add(light,light.target);}
   const ribbonCanvas=canvas(1024,80),ctx=ribbonCanvas.getContext('2d');ctx.fillStyle='#0b1a2c';ctx.fillRect(0,0,1024,80);ctx.fillStyle='#c4ff63';ctx.fillRect(0,75,1024,5);ctx.font='italic bold 36px Arial';ctx.textAlign='center';ctx.fillText('AURA  /  THE NEXT GAME',512,53);
   const map=texture(ribbonCanvas),led=material(0xffffff,{map,emissive:0xabc9ef,emissiveMap:map,emissiveIntensity:.48,side:T.DoubleSide});
   const rp=[],uv=[];for(let i=0;i<96;i++){const a=i/96*Math.PI*2,b=(i+1)/96*Math.PI*2,p=point(a,70.4,47.6,6.5),q=point(b,70.4,47.6,6.5),r=[...q],s=[...p];r[1]+=.9;s[1]+=.9;rp.push(...p,...q,...r,...p,...r,...s);const u=i/96*14,v=(i+1)/96*14;uv.push(u,0,v,0,v,1,u,0,v,1,u,1);}
   map.wrapS=T.RepeatWrapping;const rg=geometry('arena-next-ribbon',()=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(rp,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();return g;});mesh(rg,led).name='arena-next-ribbon';
   let previous=-1000;
-  return {roofY:data.roofY,roofZ:data.roofZ,update(now){if(now-previous<250)return;previous=now;map.offset.x=now*.000005;for(let i=0;i<Math.min(180,places.length);i++)fan(i,Math.sin(now*.003+i)*.035);bodies.instanceMatrix.needsUpdate=true;heads.instanceMatrix.needsUpdate=true;}};
+  return {roofY:data.roofY,roofZ:data.roofZ,update(now){if(now-previous<(fluid?500:250))return;previous=now;map.offset.x=now*.000005;if(fluid)return;for(let i=0;i<Math.min(180,places.length);i++)fan(i,Math.sin(now*.003+i)*.035);bodies.instanceMatrix.needsUpdate=true;heads.instanceMatrix.needsUpdate=true;}};
  }
  function softwareStadium(elements,seats,banks,quality){
   const add=(vertices,color)=>elements.push({vertices,color,center:vertices.reduce((a,p)=>a.map((n,i)=>n+p[i]/vertices.length),[0,0,0])});
-  const seg=64,rows=quality==='low'?3:5,cols=quality==='low'?160:260;
+  const fluid=quality==='fluid',seg=fluid?48:64,rows=fluid||quality==='low'?3:5,cols=fluid?96:quality==='low'?160:260;
   for(let tier=0;tier<3;tier++){
    for(let i=0;i<seg;i++){const a=i/seg*Math.PI*2,b=(i+1)/seg*Math.PI*2,y=1.2+tier*5.7,rx=65+tier*9,rz=45+tier*7;add([point(a,rx,rz,y),point(b,rx,rz,y),point(b,rx+8,rz+6.4,y+4.5),point(a,rx+8,rz+6.4,y+4.5)],tier%2?'#334b5c':'#293e50');add([point(a,rx-.1,rz-.1,y),point(b,rx-.1,rz-.1,y),point(b,rx-.1,rz-.1,y+.7),point(a,rx-.1,rz-.1,y+.7)],'#111e2c');if(tier>0)add([point(a,rx-.16,rz-.16,y+.12),point(b,rx-.16,rz-.16,y+.12),point(b,rx-.16,rz-.16,y+.23),point(a,rx-.16,rz-.16,y+.23)],'#d2edff');}
    for(let row=0;row<rows;row++)for(let i=0;i<cols;i++){const seed=(i*73+row*131+tier*311)%997;if(i%22<2||seed%31===0)continue;const r=(row+.5)/rows*8,p=point((i+.5+(seed%13-6)*.027)/cols*Math.PI*2,65+tier*9+r,45+tier*7+r*.795,1.35+tier*5.7+r*.548);seats.push({x:p[0],y:p[1],z:p[2],color:['#9baebf','#233b5b','#a9b6bd','#8a334c','#425c6c','#253a50','#b2afa3','#354b68'][seed%8]});}

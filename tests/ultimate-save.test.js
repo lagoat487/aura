@@ -29,3 +29,14 @@ test("failed storage writes are reported without changing in-memory team",()=>{
  const s=session(),snapshot=structuredClone(s);
  assert.equal(Save.save({getItem:()=>null,setItem:()=>{throw Error("quota");}},s,forms),false);assert.deepEqual(s,snapshot);
 });
+
+test("Published UT match rewards keep one history entry per result through reload",()=>{
+ const LiveUT=require("../ultimate-team-99-cleanstart"),LiveSave=require("../ultimate-save-99-starter80");
+ const state={...session(),club:LiveUT.create(pool())},s=state.club,store=memory(),score={home:2,away:1};
+ const before=s.coins;
+ assert.equal(LiveUT.reward(s,"ut:8",score,"battles",1,"Betis"),1200);
+ assert.equal(LiveUT.reward(s,"ut:8",score,"battles",1,"Betis"),false);
+ assert.equal(s.coins,before+1200);
+ assert.ok(LiveSave.save(store,state,forms));
+ assert.deepEqual(LiveSave.load(store,forms).snapshot.club.recentMatches,[{opponent:"Betis",mode:"battles",home:2,away:1,coins:1200}]);
+});

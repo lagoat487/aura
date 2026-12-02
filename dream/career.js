@@ -119,6 +119,10 @@ export function beginMatch(s){
   if(s.pending)return s.pending;
   const f=fixture(s);s.pending={id:`${s.season}-${s.league.round}-${s.played}`,season:s.season,round:s.league.round,opponent:f.opponent.id,home:f.home};return s.pending;
 }
+export function matchParticipants(s,result){
+  const substitutes=Array.isArray(result.participants)?result.participants.filter(id=>s.roster.includes(id)&&!s.lineup.includes(id)):[];
+  return [...s.lineup,...new Set(substitutes)].slice(0,s.lineup.length+3);
+}
 export function finishMatch(s,result,players,byId){
   if(!s.pending||result.id!==s.pending.id)throw Error('Este resultado ya se guardó o no corresponde al partido.');
   const {homeGoals,awayGoals}=result;
@@ -133,8 +137,9 @@ export function finishMatch(s,result,players,byId){
   const win=ourGoals>theirGoals,draw=ourGoals===theirGoals;
   const reward=result.mode==='abandoned'?0:350+(win?500:draw?200:0)+Math.min(ourGoals,10)*45+s.stadium*50;
   s.coins+=reward;s.played++;
+  const participants=matchParticipants(s,result);
   const record={id:p.id,season:s.season,round:s.league.round+1,opponent:f.opponent.name,home:p.home,homeGoals,awayGoals,ourGoals,theirGoals,reward,mode:result.mode||'3d',shots:result.shots||[0,0],
-    scorers:Array.isArray(result.scorers)?result.scorers.filter(id=>s.lineup.includes(id)).slice(0,ourGoals):[]};
+    participants,scorers:Array.isArray(result.scorers)?result.scorers.filter(id=>participants.includes(id)).slice(0,ourGoals):[]};
   s.history.unshift(record);s.history=s.history.slice(0,100);s.league.results.push(roundResults);s.league.round++;s.league.complete=s.league.round>=14;s.pending=null;
   rotateMarket(s,players);return record;
 }
@@ -165,7 +170,7 @@ export function validateSave(value,byId){
   if(value.history.some(h=>!h||typeof h.opponent!=='string'||typeof h.id!=='string'||['ourGoals','theirGoals','reward'].some(k=>!Number.isFinite(h[k]))))fail();
   if(!value.settings||!['easy','normal','hard'].includes(value.settings.difficulty)||![90,120,180].includes(value.settings.duration)||!['broadcast','wide','stadium','tele','immersive'].includes(value.settings.camera))fail();
   if(value.pending&&(value.pending.season!==value.season||value.pending.round!==l.round||typeof value.pending.id!=='string'||!l.teams.some(t=>t.id===value.pending.opponent)))fail();
-  if(value.settings.quality!==undefined&&!['low','medium','high','ultra'].includes(value.settings.quality))fail();
+  if(value.settings.quality!==undefined&&!['low','medium','high','ultra','fluid'].includes(value.settings.quality))fail();
   if(value.settings.stadium!==undefined&&!['night','sunset','day'].includes(value.settings.stadium))fail();
   const result=structuredClone(value);result.settings.quality??='high';result.settings.stadium??='night';
   result.watchlist=watched.filter(id=>!value.roster.includes(id));

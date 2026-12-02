@@ -1,5 +1,5 @@
-import * as C from './career.js?v=27';
-import * as Club from './club-progress-27.js';
+import * as C from './career.js?v=27-fluido';
+import * as Club from './club-progress-27.js?v=27-fluido';
 
 const PITCH_POSITIONS = {
   '4-3-3': [[50,86],[13,69],[37,69],[63,69],[87,69],[24,43],[50,51],[76,43],[15,20],[50,17],[85,20]],

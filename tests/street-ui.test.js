@@ -4,10 +4,10 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 // Run the production Calle controller and frame loop with a minimal DOM/canvas.
 function boot(options={}){
  const events=new Map(),frames=new Map(),buttons=new Map();let now=0,nextFrame=0;
- const drawing=new Proxy({},{get:()=>()=>{}}),classList={add(){},remove(){}};
+ const drawing=new Proxy({createRadialGradient:()=>({addColorStop(){}}),createLinearGradient:()=>({addColorStop(){}})},{get:(obj,key)=>obj[key]||(()=>{})}),classList={add(){},remove(){}};
  function node(){
   const children=new Map();return {dataset:{},classList,style:{},setAttribute(){},setPointerCapture(){},appendChild(){},remove(){},focus(){},
-   getContext:()=>drawing,getBoundingClientRect:()=>({width:600,height:400}),
+   clientWidth:600,clientHeight:400,getContext:()=>drawing,getBoundingClientRect:()=>({width:600,height:400}),
    querySelector(selector){if(!children.has(selector))children.set(selector,node());return children.get(selector);},
    querySelectorAll:()=>[...buttons.values()],
   };
@@ -15,12 +15,12 @@ function boot(options={}){
  for(const move of ['up','left','down','right','sprint']){const button=node();button.dataset.move=move;buttons.set(move,button);}
  for(const action of ['switch','pass','tackle','shoot']){const button=node();button.dataset.actionStreet=action;buttons.set(action,button);}
  const root=node(),context=vm.createContext({AuraProVision:require("../provision-gameplay"),
-  document:{createElement:()=>root,body:node(),activeElement:node()},devicePixelRatio:1,
+  document:{createElement:tag=>tag==='canvas'?node():root,body:node(),activeElement:node()},devicePixelRatio:1,
   window:{addEventListener:(type,fn)=>events.set(type,fn),removeEventListener:type=>events.delete(type)},
   requestAnimationFrame:fn=>{frames.set(++nextFrame,fn);return nextFrame;},cancelAnimationFrame:id=>frames.delete(id),
   AuraEvolution:{stopPreview(){}},AuraTourUI:{audio:{suspend(){},resume(){}}},
  });
- vm.runInContext(fs.readFileSync(path.join(__dirname,'..','street.js'),'utf8'),context,{filename:'street.js'});
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'..','street-control2.js'),'utf8'),context,{filename:'street-control2.js'});
  const players=prefix=>Array.from({length:3},(_,i)=>({id:prefix+i,name:prefix+' '+i,pos:'MC',overall:75,real:false}));
  context.AuraStreet.open(players('Home'),players('Away'),{controls:"classic",...options});
  const game=context.AuraStreet.getSession().game;game.wait=0;
@@ -213,4 +213,13 @@ test("Completed match markup renders safely escaped club names",()=>{
  const html=ctx.AuraStreet.finalReport(g,{homeName:'<script>alert(1)</script>',awayName:"Rival"});
  assert.doesNotMatch(html,/<script>/);assert.match(html,/&lt;script&gt;/);
  assert.match(html,/Revancha/);
+});
+
+test('Directional passes pick the teammate in the aimed lane',()=>{
+ const a=readyAction('pass'),g=a.game;
+ Object.assign(g.players[0],{x:0,z:-12});Object.assign(g.players[2],{x:12,z:0});
+ a.key('w');a.click('pass');
+ assert.equal(g.controlled,0);
+ assert.ok(g.ball.vz<0);
+ a.close();
 });

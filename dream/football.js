@@ -1,4 +1,4 @@
-import { FORMATIONS, seeded } from './career.js?v=27';
+import { FORMATIONS, positions, seeded } from './career.js?v=27-fluido';
 export const FIELD={halfLength:52.5,halfWidth:34,goalHalfWidth:3.66,goalHeight:2.44};
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -19,6 +19,7 @@ function bases(formation){
   if(formation==='3-5-2')return [[-47,0],[-32,-19],[-34,0],[-32,19],[-8,-27],[-9,-12],[-18,0],[-9,12],[-8,27],[12,-9],[12,9]];
   return [[-47,0],[-30,-25],[-33,-9],[-33,9],[-30,25],[-12,-16],[-19,0],[-12,16],[10,-24],[14,0],[10,24]];
 }
+export const canEnterSlot=(player,index)=>Boolean(player)&&positions(player).includes("GK")===(index===0);
 export class FootballSimulation {
   constructor({roster,opponentRating=64,formation='4-3-3',duration=120,difficulty='normal',seed=123,onEvent=()=>{},scenario}={}){
     this.duration=duration;this.difficulty=difficulty;this.random=seeded(seed);this.onEvent=onEvent;this.elapsed=0;this.half=1;this.attack=1;this.score=[0,0];this.shots=[0,0];this.tackles=[0,0];this.finished=false;this.paused=false;this.freeze=0;this.ball={x:0,z:0,y:.32,vx:0,vz:0,vy:0,lastTeam:0};this.owner=null;this.kickLock=0;this.lastKicker=null;this.lastKickerTime=0;this.controlled=9;this.players=[];this.time=0;this.message='';
@@ -29,6 +30,8 @@ export class FootballSimulation {
       this.players.push({team,index:i,id:data?.id||`rival-${i}`,name:data?.name||['Portero','Lateral','Central','Defensa','Lateral','Medio','Pivote','Interior','Extremo','Delantero','Extremo'][i],overall,pace:data?.pace||overall,shooting:data?.shooting||overall,passing:data?.passing||overall,defending:data?.defending||overall,x:0,z:0,vx:0,vz:0,dirX:team===0?1:-1,dirZ:0,baseX:base[i][0],baseZ:base[i][1],stamina:1,cooldown:0,ownerTime:0,phase:this.random()*6,role:FORMATIONS[formation][i]});
     }
     for(const [i,player] of this.players.slice(0,11).entries())player.stamina=clamp((roster?.[i]?.condition??100)/100,.38,1);
+    this.participants=this.players.slice(0,11).map(p=>p.id);
+    this.substitutions=[];
     if(scenario){
       this.score=[...scenario.score];
       this.elapsed=duration*scenario.minute/90;
@@ -38,6 +41,20 @@ export class FootballSimulation {
     this.resetKickoff(0);this.freeze=0;
   }
   get selected(){return this.players[this.controlled];}
+  substitute(index, player){
+    if(!this.paused||this.finished||this.substitutions.length>=3||!Number.isInteger(index)||index<0||index>10||
+      !canEnterSlot(player,index)||this.participants.includes(player.id))return false;
+    const leaving=this.players[index];
+    const entering={...leaving,id:player.id,name:player.name,overall:player.overall,
+      pace:player.pace??player.overall,shooting:player.shooting??player.overall,
+      passing:player.passing??player.overall,defending:player.defending??player.overall,
+      stamina:clamp((player.condition??100)/100,.38,1),vx:0,vz:0,cooldown:0,ownerTime:0};
+    this.players[index]=entering;
+    if(this.owner===leaving)this.setOwner(entering);
+    this.participants.push(entering.id);
+    this.substitutions.push({minute:Math.floor(this.virtualMinute),out:leaving.id,in:entering.id});
+    return true;
+  }
   get virtualMinute(){return Math.min(90,this.elapsed/this.duration*90);}
   direction(team){return (team===0?1:-1)*this.attack;}
   emit(type,extra={}){this.onEvent({type,...extra});}
