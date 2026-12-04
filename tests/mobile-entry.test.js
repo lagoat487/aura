@@ -5,12 +5,11 @@ const read=name=>fs.readFileSync(path.join(root,name),"utf8");
 test("mobile.html is a separate production entry to eight independent mode screens",()=>{
  const mobile=read("mobile.html"),desktop=read("index.html");
  assert.match(mobile,/<meta name="viewport" content="width=device-width, initial-scale=1">/);
- assert.match(mobile,/<body class="aura-mobile-entry">/);
- assert.match(mobile,/AURA VISION 10\.2 · VERSIÓN MÓVIL/);
- assert.match(mobile,/8 modos separados/);
+ assert.match(mobile,/<body class="aura-mobile-entry aura-103">/);
+ assert.match(mobile,/<title>AURA 27 · VISION 10\.3 móvil/);
  assert.match(mobile,/href="\.\/mode-hub\.css(?:\?[^"\s]*)?"/);
  assert.match(mobile,/src="\.\/evolution-ui-99-control2\.js(?:\?[^"\s]*)?"/);
- assert.match(mobile,/src="\.\/game-99\.js\?v=10\.2-players"/);
+ assert.match(mobile,/src="\.\/game-99\.js\?v=10\.2-players-menus103"/);
  const assets=html=>Array.from(html.matchAll(/(?:src|href)="\.\/([^"?#]+)/g),m=>m[1]);
  assert.deepEqual(assets(mobile),assets(desktop),"mobile must load the same game code and assets");
  assert.match(read("evolution-ui.js"),/function modeHub\(\)/);

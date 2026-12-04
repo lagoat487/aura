@@ -1,6 +1,6 @@
 import * as C from './career.js?v=27-fluido';
 import * as Club from './club-progress-27.js?v=27-fluido';
-import { clubViews } from './club-views-27.js?v=27-fluido';
+import { clubViews } from './club-views-27.js?v=27-menus103';
 
 const $=q=>document.querySelector(q), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>new Intl.NumberFormat('es-EC').format(n);
@@ -24,6 +24,7 @@ const nav=[
 ];
 const extraPages=['catalogue','cups','scenarios','rewards','history','training'];
 const pageParent={catalogue:'market',cups:'league',scenarios:'league',rewards:'challenges',history:'league',training:'stadium'};
+const competitionPages=[['league','Liga'],['cups','Copas'],['scenarios','Escenarios'],['history','Resultados']];
 $('#navigation').innerHTML=nav.map(([id,label,i])=>`<button class="nav-item ${id==='home'?'active':''}" data-nav="${id}" aria-label="${label}">${icon(i)}<span>${label}</span></button>`).join('');
 $('#settings').innerHTML=icon('settings');
 $('#settings').onclick=showSettings;$('#data-info').onclick=showData;
@@ -43,8 +44,9 @@ function persist(){
   }
 }
 function go(id){
-  if(!nav.some(item=>item[0]===id)&&!extraPages.includes(id))return;
+  if(!s||(!nav.some(item=>item[0]===id)&&!extraPages.includes(id)))return;
   page=id;selectedSlot=null;render();window.scrollTo({top:0,behavior:'auto'});
+  $('#content').focus({preventScroll:true});
 }
 function heading(kicker,title,subtitle='',right=''){return `<div class="page-heading"><div><span class="eyebrow">${kicker}</span><h1>${title}</h1>${subtitle?`<p class="subtext">${subtitle}</p>`:''}</div>${right}</div>`;}
 const btn=(label,action,primary=false,extra='')=>`<button type="button" class="btn${primary?' primary':''}" data-action="${action}" ${extra}>${label}</button>`;
@@ -85,7 +87,9 @@ function render(){
   });
   const warning=saveConflict?'<div class="save-warning">Tu partida cambió en otra pestaña. <button class="btn" data-action="reload">Recargar</button></div>':
     saveFailed?'<div class="save-warning">El guardado no está disponible. Puedes descargar una copia desde Configuración.</div>':'';
-  $('#content').innerHTML=warning+(page==='catalogue'?renderCatalogue():views[page]());
+  const sectionNav=activeParent==='league'?'<nav class="dream-section-nav" aria-label="Competiciones">'+competitionPages.map(([id,label])=>
+    `<button data-nav="${id}" ${page===id?'aria-current="page"':''}>${label}</button>`).join('')+'</nav>':'';
+  $('#content').innerHTML=warning+sectionNav+(page==='catalogue'?renderCatalogue():views[page]());
   if(page==='catalogue')bindCatalogue();
 }
 function renderCatalogue(){return heading('EL TALENTO NO TIENE FRONTERAS','Jugadores del mundo',`${fmt(players.length)} jugadores de la base FC 26 · No incluye a todos los futbolistas del mundo.`)+`<div class="filter-bar"><div class="search-field">${icon('search')}<input id="player-search" type="search" placeholder="Busca a Lamine, Messi, Caicedo…" aria-label="Buscar jugador" value="${esc(filters.query)}" autocomplete="off"></div><select id="position-filter" aria-label="Filtrar por posición"><option value="">Todas las posiciones</option>${Object.entries(C.POSITION_ES).map(([key,value])=>`<option value="${key}" ${filters.pos===key?'selected':''}>${value}</option>`).join('')}</select><select id="country-filter" aria-label="Filtrar por país"><option value="">Todos los países</option>${[...new Set(players.map(p=>p.country))].sort().map(country=>`<option value="${esc(country)}" ${filters.country===country?'selected':''}>${esc(country)}</option>`).join('')}</select><select id="rating-filter" aria-label="Filtrar por media"><option value="">Todas las medias</option>${[[85,'85+ · Estrellas'],[80,'80+ · Oro'],[70,'70+ · Plata']].map(([v,l])=>`<option value="${v}" ${filters.rating==v?'selected':''}>${l}</option>`).join('')}</select></div><div class="filter-results"><span id="result-count"></span><select id="sort-filter" aria-label="Ordenar jugadores"><option value="overall" ${filters.sort==='overall'?'selected':''}>Mayor media</option><option value="price" ${filters.sort==='price'?'selected':''}>Menor precio</option><option value="name" ${filters.sort==='name'?'selected':''}>Nombre A–Z</option></select></div><div id="catalogue-cards" class="cards-grid"></div><div id="catalogue-pages" class="pagination"></div><p class="hint">Contactar cuesta 200 monedas y añade al jugador a una oferta del mercado. Su fichaje se paga aparte. Fotografía no disponible en todos los casos. <button class="text-button" data-action="data-info">Ver fuentes y fecha ↗</button></p>`;}
@@ -389,6 +393,7 @@ async function boot(){
 boot();
 
 // The parent owns mode navigation; DREAM owns only its career save.
+if(window.parent!==window)document.body.classList.add('dream-embedded');
 $('#dream-back-aura').addEventListener('click',event=>{if(window.parent!==window){event.preventDefault();window.parent.postMessage({type:'AURA_DREAM_CLOSE'},location.origin);}});
 window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==window.parent)return;if(event.data?.type==='AURA_DREAM_PAUSE'){pauseAfterLoading=true;match?.pause();}});
 

@@ -43,7 +43,7 @@ const AuraGraphics=(()=>{
     renderer.setPixelRatio(basePixelRatio);renderer.outputColorSpace=T.SRGBColorSpace;
     renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=lighting?.exposure??(day?1.08:sunset?1.14:1.22);
     renderer.shadowMap.enabled=shadows;renderer.shadowMap.type=T.PCFSoftShadowMap;
-    renderer.domElement.setAttribute('aria-label','AURA 10.2: estadio y partido en 3D');
+    renderer.domElement.setAttribute('aria-label','AURA 10.3: estadio y partido en 3D');
     container.appendChild(renderer.domElement);
     const scene=new T.Scene(),camera=new T.PerspectiveCamera(44,1,.1,440),cameraTarget=new T.Vector3();
     const view=new T.Matrix4(),frustum=new T.Frustum(),actorBounds=new T.Sphere(new T.Vector3(),2.65);

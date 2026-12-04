@@ -25,16 +25,16 @@ test('the stadium presentation stylesheet has a fresh CDN path in both entries',
 
 test('the current release ships its UI, match engine and career save in dependency order',()=>{
  const match = read('match-ui-101.js');
- assert.match(match,/AURA \/ VISION 10\.2/);
- assert.match(match,/>10\.2 · NEXT</);
+ assert.match(match,/AURA \/ VISION 10\.3/);
+ assert.match(match,/>10\.3 · NEXT</);
 
  for(const entry of ['index.html','mobile.html','play.html']){
   const html=read(entry);
-  assert.match(html,/<title>AURA 27 · VISION 10\.2/);
+  assert.match(html,/<title>AURA 27 · VISION 10\.3/);
   for(const runtime of ['match-engine-99-specials','match-ui-101','evolution-ui-99-control2','game-99','aura-dream-101']){
    assert.ok(html.includes('./'+runtime+'.js?v=10.2'));
   }
   assert.ok(html.indexOf('./career-save-102.js')<html.indexOf('./game-99.js'));
-  assert.ok(html.includes('./vision-102.css'));
+  assert.ok(html.includes('./vision-103.css'));
  }
 });

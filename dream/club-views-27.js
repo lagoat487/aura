@@ -35,40 +35,68 @@ export function clubViews(ui) {
       }).join('')}</tbody></table></div>`;
   }
   function iconTile(iconName,title,content,target,color=''){
-    return `<button class="hub-tile ${color}" data-nav="${target}"><span class="hub-tile-icon">${icon(iconName)}</span><span><strong>${title}</strong><small>${content}</small></span></button>`;
+    return `<button class="hub-tile ${color}" data-nav="${target}"><span class="hub-tile-icon">${icon(iconName)}</span>
+      <span class="hub-tile-label"><strong>${title}</strong><small>${content}</small></span><span class="hub-tile-arrow" aria-hidden="true">${icon('arrow')}</span></button>`;
   }
   function home(){
     const s=state(), f=C.fixture(s), p=s.clubProgress;
-    const position=C.table(s).findIndex(team=>team.id==='dream')+1;
+    const table=C.table(s), position=table.findIndex(team=>team.id==='dream')+1;
+    const points=table[position-1].pts;
+    const rounds=s.league.fixtures.length;
     const nextPrize=Club.REWARDS.findIndex((reward,i)=>!p.claimed.includes(i));
-    const cup=Club.cupStatus(s,'harbour');
-    const continental=Club.cupStatus(s,'continental');
+    const reachableCups=Object.entries(Club.CUPS).filter(([id])=>Club.cupStatus(s,id)?.opponent).length;
     const freeTasks=Club.getTasks(s,'daily').filter(task=>!task.claimed&&task.value>=task.target).length;
-    const last=s.history[0];
-    return `${heading('AURA DREAM','Centro de carrera','',`<span class="section-meta">Temporada ${s.season}</span>`)}
+    const recent=s.history.slice(0,5), last=recent[0];
+    const pending=p.pending, pendingFixture=pending&&Club.matchFixture(s,pending.kind,pending.key);
+    const teams=f?(f.home?[[s.clubName,false],[f.opponent.name,true]]:[[f.opponent.name,true],[s.clubName,false]]):[];
+    const matchup=teams.map(([name,rival])=>`<div class="feature-team">${crest(name,rival)}<strong>${esc(name)}</strong></div>`).join('<span class="feature-vs">VS</span>');
+    const results=recent.slice().reverse().map(game=>{
+      const outcome=game.ourGoals>game.theirGoals?'V':game.ourGoals===game.theirGoals?'E':'D';
+      const label=`${game.opponent} ${game.ourGoals}–${game.theirGoals}`;
+      return `<li class="rival-result ${outcome}" aria-label="${esc(label)}" title="${esc(label)}">${outcome}</li>`;
+    }).join('');
+    return `${heading('AURA DREAM 10.3','Centro de carrera')}
       <div class="dream-home-grid">
         <section class="dream-feature" aria-label="Próximo partido">
-          <div class="feature-copy"><span class="feature-overline">${f?`Jornada ${s.league.round+1} de ${s.league.fixtures.length} · ${f.home?'Local':'Visitante'}`:'Temporada finalizada'}</span>
-          <h2>${esc(C.DIVISIONS[s.division-1])}</h2>
-          ${f?`<div class="feature-fixture">${crest(s.clubName)}<div><strong>${esc(s.clubName)}</strong><span>vs. ${esc(f.opponent.name)}</span></div></div>`:`<p>Posición final · ${position}.º de 8</p>`}
-          <div class="feature-actions">${btn(icon('play')+' '+(f?(s.pending?'Retomar partido':'Jugar partido'):'Nueva temporada'),f?'pre-match':'next-season',true)}${link('Editar once','team','secondary')}</div>
+          <div class="feature-copy">
+            <span class="feature-overline">${f?`Jornada ${s.league.round+1} de ${rounds} · ${f.home?'Local':'Visitante'}`:'Temporada finalizada'}</span>
+            <h2>${esc(C.DIVISIONS[s.division-1])}</h2>
+            ${f?`<div class="feature-fixture">${matchup}</div>`:`<p>Posición final · ${position}.º de ${table.length}</p>`}
+            <div class="feature-actions">${btn(icon('play')+' '+(f?(s.pending?'Retomar partido':'Jugar partido'):'Nueva temporada'),f?'pre-match':'next-season',true)}${link('Editar once','team','secondary')}</div>
           </div>
         </section>
         <section class="dream-panel standings-preview">
-          <div class="panel-heading"><div><span class="section-meta">Liga</span><h2>Clasificación</h2></div><b class="position-number">${position}.º</b></div>
-          ${standings(s,true)}${link('Ver calendario','league','secondary')}
+          <div class="panel-heading"><div><span class="section-meta">${points} pts. · Temporada ${s.season}</span><h2>Clasificación</h2></div><b class="position-number">${position}.º</b></div>
+          ${standings(s,true)}
+          <div class="dream-season-progress"><span>${s.league.round} de ${rounds} jornadas jugadas</span>${meter(s.league.round,rounds)}</div>
+          ${link('Ver calendario','league','secondary')}
         </section>
       </div>
-      <div class="hub-grid">
-        ${iconTile('trophy','Copas',esc(stageText(cup,Club.CUPS.harbour))+'<br>'+esc(stageText(continental,Club.CUPS.continental)),'cups','mint')}
-        ${iconTile('bolt','Escenarios',`${p.scenarios.length}/${Club.SCENARIOS.length} completados`,'scenarios','ice')}
-        ${iconTile('chart','Circuito de Rivales',`Categoría ${p.rivals.tier} · ${Club.rivalPoints(p.rivals)} pts.`,'rivals','pine')}
-        ${iconTile('target','Desafíos',freeTasks?`${freeTasks} premio${freeTasks===1?'':'s'} disponible${freeTasks===1?'':'s'}`:'Diarios, semanales y de carrera','challenges','mint')}
-        ${iconTile('spark','Ruta de premios',nextPrize<0?'Todos los premios reclamados':`${fmt(p.xp)} / ${fmt(Club.REWARDS[nextPrize].xp)} EXP`,'rewards','amber')}
-        ${iconTile('stadium','Mi club',`Estadio nivel ${s.stadium}${p.alliance?' · '+Club.ALLIANCES[p.alliance].name:''}`,'stadium','pine')}
-      </div>
-      ${s.captainPicked?'':`<div class="dream-intro-callout"><div><strong>Elige a tu capitán</strong><p>Tu primer fichaje es gratis.</p></div>${btn('Elegir capitán','captain',true)}</div>`}
-      ${last?`<div class="dream-intro-callout"><div><strong>Último resultado · ${last.ourGoals}–${last.theirGoals}</strong><p>${esc(last.opponent)}</p></div>${link('Resultados','history','secondary')}</div>`:''}`;
+      ${pendingFixture?`<section class="dream-intro-callout dream-pending"><div><strong>Partido pendiente · ${esc(pendingFixture.name)}</strong>
+        <p>${esc(pendingFixture.opponent.name)}</p></div>${action('Retomar encuentro','extra-pre',esc(pending.key),true,`data-kind="${esc(pending.kind)}"`)}</section>`:''}
+      ${s.captainPicked?'':`<section class="dream-intro-callout"><div><strong>Elige a tu capitán</strong><p>Tu primer fichaje es gratis.</p></div>${btn('Elegir capitán','captain',true)}</section>`}
+      ${last?`<section class="dream-form-strip" aria-label="Últimos partidos de liga"><div>
+        <span class="section-meta">Últimos partidos de liga</span>
+        <strong>${esc(last.opponent)} <b>${last.ourGoals}–${last.theirGoals}</b></strong></div>
+        <ul class="rival-results">${results}</ul>${link('Resultados','history','secondary')}</section>`:''}
+      <section class="dream-dashboard-group" aria-labelledby="dream-competition-heading">
+        <h2 id="dream-competition-heading">Competiciones</h2>
+        <div class="hub-grid">
+          ${iconTile('trophy','Copas',reachableCups?`${reachableCups} activa${reachableCups===1?'':'s'}`:'Consulta las eliminatorias','cups','amber')}
+          ${iconTile('bolt','Escenarios',`${p.scenarios.length}/${Club.SCENARIOS.length} completados`,'scenarios','ice')}
+          ${iconTile('chart','Rivales',`Categoría ${p.rivals.tier} · ${Club.rivalPoints(p.rivals)} pts.`,'rivals','pine')}
+        </div>
+      </section>
+      <section class="dream-dashboard-group" aria-labelledby="dream-management-heading">
+        <h2 id="dream-management-heading">Tu club</h2>
+        <div class="hub-grid dream-management-grid">
+          ${iconTile('team','Plantilla',`${s.formation} · ${C.lineupRating(s,{get:player})} GRL`,'team','pine')}
+          ${iconTile('target','Fichajes',`${s.market.filter(id=>!s.roster.includes(id)).length} ofertas`,'market','ice')}
+          ${iconTile('check','Desafíos',freeTasks?`${freeTasks} premio${freeTasks===1?'':'s'}`:'Diarios y semanales','challenges','mint')}
+          ${iconTile('spark','Ruta de premios',nextPrize<0?'Ruta completada':`${fmt(p.xp)} / ${fmt(Club.REWARDS[nextPrize].xp)} EXP`,'rewards','amber')}
+          ${iconTile('stadium','Mi club',`Estadio nivel ${s.stadium}`,'stadium','pine')}
+        </div>
+      </section>`;
   }
   function league(){
     const s=state(), f=C.fixture(s);

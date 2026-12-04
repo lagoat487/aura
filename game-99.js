@@ -196,7 +196,7 @@ function portrait(player){if(typeof AuraTourUI!=="undefined")return AuraTourUI.f
   '<img class="player-face" src="'+player.photo+'" alt="" loading="lazy" onerror="this.style.display=\'none\'">':
   '<span class="player-face placeholder">⚽</span>'}
 function rosterHtml(players,actions=true){return '<div class="table-wrap"><table class="table"><thead><tr><th>Jugador</th><th>POS</th><th>Edad</th><th>GRL</th><th>POT</th><th>Valor</th>'+(actions?'<th>Acción</th>':'')+'</tr></thead><tbody>'+players.map(p=>'<tr><td><div class="face-name">'+portrait(p)+'<span>'+safeText(p.name)+'</span></div></td><td>'+safeText(p.pos)+'</td><td>'+p.age+'</td><td class="accent"><b>'+p.overall+'</b></td><td>'+p.potential+'</td><td>'+money(p.value)+'</td>'+(actions?'<td><button class="btn small" data-sell="'+safeText(p.id)+'">Vender</button></td>':'')+'</tr>').join("")+'</tbody></table></div>'}
-function renderWelcome(){return AuraEvolution.welcome()}
+function renderWelcome(resume){return AuraEvolution.welcome(resume)}
 function renderDashboard(){return AuraEvolution.dashboard()}
 // Legacy save IDs are "<originClub>-<index>". Never replace signed players from other clubs.
 function isGeneratedOriginal(player,clubId){
@@ -333,7 +333,7 @@ function render(){
  $("header-profile").innerHTML=state?'<strong>'+safeText(myClub().name)+'</strong>Jornada '+state.round+' · '+money(state.budget):'';
  const saveLabel=careerSaveStatus?'<span id="career-save-status" role="status">'+safeText(careerSaveStatus)+'</span>':'';
  const resume=state?'<div class="resume-career"><div><strong>'+safeText(myClub().name)+'</strong> · Temporada '+state.season+' · Jornada '+state.round+' '+saveLabel+'</div><button class="btn small" data-nav="'+(state.playerCareer?'pro':'career')+'">Continuar carrera</button></div>':saveLabel?'<p class="save-info">'+saveLabel+'</p>':'';
- $("app").innerHTML=inLobby?resume+renderWelcome():saveLabel+({home:renderDashboard,career:renderDashboard,squad:renderSquad,market:renderMarket,calendar:renderCalendar,academy:renderAcademy,table:renderTable,champions:AuraContinental.render,tour:AuraTourUI.careerHub,pro:AuraTourUI.playerHub}[active]||renderDashboard)();
+ $("app").innerHTML=inLobby?renderWelcome(resume):saveLabel+({home:renderDashboard,career:renderDashboard,squad:renderSquad,market:renderMarket,calendar:renderCalendar,academy:renderAcademy,table:renderTable,champions:AuraContinental.render,tour:AuraTourUI.careerHub,pro:AuraTourUI.playerHub}[active]||renderDashboard)();
  AuraEvolution.afterRender();AuraTourUI.afterRender();
 }
 document.addEventListener("click",e=>{

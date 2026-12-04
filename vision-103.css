@@ -1,0 +1,390 @@
+@font-face {
+  font-family: "AURA Display";
+  src: url("./dream/assets/fonts/HTxwL3I-JCGChYJ8VI-L6OO_au7B47b1_3E.ttf") format("truetype");
+  font-style: normal;
+  font-weight: 800;
+  font-display: swap;
+}
+
+body.aura-mobile-entry.aura-103 {
+  --ink: #161b23;
+  --ui-muted: #525962;
+  --ui-line: #dfe1db;
+  --ui-ground: #f6f6f0;
+  --aura-yellow: #ffdf00;
+  --aura-yellow-soft: #fff6b6;
+  --bg: var(--ui-ground);
+  --panel: #fff;
+  --panel2: #f1f1ea;
+  --line: var(--ui-line);
+  --text: var(--ink);
+  --muted: var(--ui-muted);
+  --accent: #645300;
+  --display: "AURA Display", "Arial Narrow", Impact, sans-serif;
+  color: var(--ink);
+  color-scheme: light;
+  background: var(--ui-ground) !important;
+}
+body.aura-103 .app-shell {
+  max-width: 1440px;
+  padding-inline: clamp(14px, 3.4vw, 48px);
+  background: none;
+}
+.aura-103 .app-shell .topbar {
+  min-height: 76px;
+  gap: 12px 20px;
+  padding: 10px 0;
+  color: var(--ink);
+  background: none;
+  border-color: var(--ui-line);
+  box-shadow: none;
+}
+.aura-103 .app-shell .brand { gap: 9px; min-width: 0; }
+.aura-103 .app-shell .brand-mark {
+  display: inline-flex;
+  align-items: baseline;
+  padding: .36em .36em .37em;
+  border-radius: 8px;
+  background: var(--aura-yellow);
+  color: #171911;
+  font: 800 1.95rem/.85 var(--display);
+  letter-spacing: -.02em;
+  text-shadow: none;
+}
+.aura-103 .app-shell .brand-mark > span {
+  margin-inline-start: 4px;
+  color: #171911 !important;
+  font-size: .59em;
+  letter-spacing: -.025em;
+}
+.aura-103 .brand-caption { font-size: .73rem; color: var(--ui-muted); letter-spacing: .09em; }
+.aura-103 .app-shell .nav { gap: 5px; justify-content: flex-start; }
+.aura-103 .app-shell .nav button {
+  min-height: 42px;
+  padding: 7px 12px;
+  border-radius: 7px;
+  color: #363c45;
+  font-size: .77rem;
+  letter-spacing: .02em;
+}
+.aura-103 .app-shell .nav button:is(.active, :hover) {
+  background: var(--aura-yellow-soft) !important;
+  color: #161810 !important;
+  box-shadow: none !important;
+}
+.aura-103 .app-shell .nav button.active { background: var(--aura-yellow) !important; }
+.aura-103 .app-shell .tour-music { background: #fff; color: #32383e; border-color: var(--ui-line); min-height: 42px; }
+.aura-103 .app-shell .header-profile { color: var(--ui-muted); min-width: 0; }
+.aura-103 .app-shell .header-profile strong { color: var(--ink); font-size: .86rem; }
+.aura-103 .app-shell .header-profile::before { display: none; }
+.aura-103 #app { padding-block: 20px 34px; }
+.aura-103 .app-shell .footer { color: var(--ui-muted); border-color: var(--ui-line); }
+
+body.aura-mobile-entry.aura-103 #app .aura-mode-home-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  align-items: stretch;
+  min-height: clamp(300px, 31.5vw, 415px);
+  padding: 0;
+  margin: 0;
+  background: #fff !important;
+  border: 1px solid var(--ui-line);
+  border-radius: 19px;
+  box-shadow: 0 14px 28px #3236240b;
+}
+.aura-103 #app .aura-home-copy {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  align-self: stretch;
+  padding: clamp(25px, 4.1vw, 64px);
+  padding-inline-end: 10px;
+}
+.aura-103 #app .aura-home-copy .eyebrow {
+  display: inline-block;
+  padding: .44em .7em;
+  border-radius: 4px;
+  background: var(--aura-yellow-soft);
+  color: #393008;
+  font: 800 .77rem/1.2 system-ui, sans-serif;
+  letter-spacing: .14em;
+}
+body.aura-mobile-entry.aura-103 #app .aura-mode-home-hero h1 {
+  display: flex;
+  align-items: center;
+  gap: .13em;
+  margin: 15px 0 12px;
+  color: var(--ink) !important;
+  font: 800 clamp(3.6rem, 8.3vw, 8.2rem)/.86 var(--display);
+  letter-spacing: -.045em;
+}
+body.aura-mobile-entry.aura-103 #app .aura-mode-home-hero h1 em {
+  display: inline-block;
+  padding: .01em .1em .08em;
+  border-radius: .06em;
+  color: #151810 !important;
+  background: var(--aura-yellow);
+  font-style: normal;
+  text-shadow: none;
+  transform: skew(-6deg);
+}
+.aura-103 #app .aura-home-cover {
+  position: relative;
+  align-self: stretch;
+  isolation: isolate;
+  user-select: none;
+  background: var(--aura-yellow);
+  clip-path: polygon(8% 0,100% 0,100% 100%,0 100%);
+}
+.aura-103 #app .aura-home-cover img {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 76% 56%;
+  clip-path: polygon(13% 0,100% 0,100% 100%,5% 100%);
+}
+.aura-103 #app .aura-mode-home-actions { margin-top: 15px; gap: 8px; }
+.aura-103 #app .aura-mode-home-actions .btn { margin: 0; }
+.aura-103 #app .aura-mode-home-actions .btn:not(.primary) { background: #fff; }
+.aura-103 #app .aura-mode-home-actions .primary span { padding-left: .45em; }
+.aura-103 #app .aura-mode-resume {
+  min-height: 42px;
+  margin-top: 8px;
+  padding: 4px 0;
+  font-weight: 650;
+  text-align: left;
+  color: #424955;
+  background: none;
+  border: 0;
+  cursor: pointer;
+}
+.aura-103 #app .aura-mode-resume:hover { text-decoration: underline; }
+.aura-103 #app .resume-career {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 7px 17px;
+  flex-wrap: wrap;
+  margin: 13px 0 19px;
+  padding: 11px 16px;
+  border: 1px solid var(--ui-line);
+  border-inline-start: 5px solid var(--aura-yellow);
+  background: #fff;
+  box-shadow: none;
+  color: var(--ui-muted);
+}
+.aura-103 #app .resume-career strong { color: var(--ink); }
+.aura-103 #career-save-status { color: var(--ui-muted); }
+.aura-103 #app .resume-career #career-save-status { font-size: .76rem; }
+.aura-103 #app .resume-career .btn { margin: 0; }
+
+.aura-103 #app .aura-mode-library { margin-top: 24px; }
+.aura-103 #app .aura-mode-library-heading { align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 15px; }
+.aura-103 #app .aura-mode-library-heading h2 {
+  margin: 0;
+  color: var(--ink);
+  font: 800 clamp(2rem, 3.6vw, 2.9rem)/1 var(--display);
+  scroll-margin-top: 12px;
+}
+.aura-103 #app .aura-home-shortcuts { margin: 0; gap: 6px; }
+.aura-103 #app .aura-home-shortcuts .btn { margin: 0; min-height: 40px; padding-inline: 11px; font-size: .81rem; }
+.aura-103 #app .aura-mode-cards.mode-tabs { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 11px; }
+.aura-103 #app .aura-mode-tile {
+  --mode-accent: var(--aura-yellow);
+  min-height: 0;
+  border: 1px solid var(--ui-line);
+  background: #fff;
+  border-radius: 12px;
+  box-shadow: 0 2px 8px #22260408;
+}
+.aura-103 #app .aura-mode-tile::before { display: none; }
+.aura-103 #app .aura-mode-tile:hover { transform: translateY(-2px); border-color: #ac9413; }
+body.aura-103 #app .aura-mode-tile--dream { background: linear-gradient(140deg, #fff 54%, #fff9c7) !important; border-color: #dec958; }
+.aura-103 #app .aura-mode-launch {
+  position: relative;
+  min-height: 182px;
+  gap: 6px;
+  padding: 14px 15px 23px;
+}
+.aura-103 #app .aura-mode-emoji, .aura-103 #app .aura-mode-detail-symbol {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  background: var(--aura-yellow-soft);
+  border-radius: 9px;
+  font-size: 1.22rem;
+  filter: none;
+}
+.aura-103 #app .aura-mode-launch > strong { color: var(--ink) !important; font: 800 clamp(1.13rem,2.12vw,1.64rem)/1.04 var(--display); }
+.aura-103 #app .aura-mode-description { color: var(--ui-muted) !important; font-size: .81rem; line-height: 1.36; }
+.aura-103 #app .aura-mode-progress { padding-right: 15px; color: #5a4800; font-size: .68rem; line-height: 1.23; background: #fffae0; border-color: #e5d895; }
+.aura-103 #app .aura-mode-arrow {
+  position: absolute;
+  right: 13px;
+  bottom: 13px;
+  width: 13px;
+  height: 8px;
+  color: #746326;
+}
+.aura-103 #app .aura-mode-arrow::before,
+.aura-103 #app .aura-mode-arrow::after { content: ""; position: absolute; }
+.aura-103 #app .aura-mode-arrow::before { top: 3px; width: 11px; border-top: 1.5px solid currentColor; }
+.aura-103 #app .aura-mode-arrow::after {
+  right: 1px;
+  top: 1px;
+  width: 5px;
+  height: 5px;
+  border-right: 1.5px solid currentColor;
+  border-top: 1.5px solid currentColor;
+  transform: rotate(45deg);
+}
+.aura-103 #app .aura-mode-pin {
+  background: transparent !important;
+  color: #666b72 !important;
+}
+.aura-103 #app .aura-mode-pin[aria-pressed="true"] {
+  background: var(--aura-yellow-soft) !important;
+  color: #594900 !important;
+  border-color: #c6a700 !important;
+}
+.aura-103 #app .aura-mode-breadcrumb { margin-bottom: 10px; }
+.aura-103 #app .aura-mode-back { gap: 7px; min-height: 40px; background: #fff !important; border-color: var(--ui-line) !important; color: var(--ink) !important; }
+.aura-103 #app .aura-mode-detail-header {
+  min-height: 122px;
+  margin-bottom: 16px;
+  padding: clamp(16px, 2.4vw, 32px);
+  background: linear-gradient(105deg, #fff 52%, #fffae0);
+  border: 1px solid var(--ui-line);
+  border-inline-start: 5px solid var(--aura-yellow);
+  border-radius: 11px;
+  box-shadow: none;
+}
+.aura-103 #app .aura-mode-detail-header::after { display: none; }
+.aura-103 #app .aura-mode-detail-header h1 { margin: 0 0 5px; color: var(--ink); font: 800 clamp(1.9rem,4.1vw,3.25rem)/1 var(--display); }
+.aura-103 #app .aura-mode-detail-header p { color: var(--ui-muted) !important; }
+.aura-103 #app .aura-mode-detail-symbol { width: 58px; height: 58px; font-size: 1.75rem; }
+
+.aura-103:not(.in-match) :is(.app-shell,.modal) .btn {
+  min-height: 40px;
+  background: #fff;
+  color: var(--ink);
+  border-color: #c7cac2;
+  box-shadow: none;
+  border-radius: 8px;
+  font-weight: 700;
+}
+.aura-103:not(.in-match) :is(.app-shell,.modal) .btn:is(.primary,.active) {
+  background: var(--aura-yellow) !important;
+  border-color: #e0bf00 !important;
+  color: #171911 !important;
+}
+.aura-103:not(.in-match) :is(.app-shell,.modal) .btn:hover { background: #fff8cf; border-color: #987f12; }
+.aura-103:not(.in-match) :is(.app-shell,.modal) .btn.primary:hover { background: #ffe643 !important; }
+.aura-103:not(.in-match) :is(.app-shell,.modal) :is(input:not([type=checkbox]),select) { color: var(--ink); border-color: #b6bab4; background: #fff; }
+.aura-103:not(.in-match) :is(.app-shell,.modal) :is(button,a,input,select):focus-visible { outline: 2px solid #645300; outline-offset: 3px; }
+.aura-103:not(.in-match) .modal {
+  background: #fff !important;
+  border-color: #b3b6af !important;
+  color: var(--ink);
+}
+.aura-103 #app :is(.card,.club-list-pane,.club-option,.club-preview,.club-news,.career-summary,.quick-match-panel,.quick-team,.quick-rivalry,.quick-penalties,.quick-penalty-history,.skill-games,.draft-intro,.draft-selected,.draft-ready,.draft-run,.tour-form,.tour-cup-live,.tour-upcoming-fixtures,.tour-cup-counters,.tour-pro-hub,.tour-pro-training,.pro-training-drill,.volta-tour,.aura-upgrade-panel,.ut-onboarding,.ut-panel,.ut-division,.ut-battle-bar,.progression-panel,.progression-board-summary) {
+  background: #fff;
+  color: var(--ink);
+  border-color: var(--ui-line);
+  box-shadow: 0 2px 9px #31330908;
+}
+.aura-103 #app :is(.next-match-card,.tour-street-card) {
+  background: linear-gradient(120deg, #fff, #fff7b4);
+  border-color: #dfce75;
+  color: var(--ink);
+  box-shadow: 0 3px 12px #2d2b0d0b;
+}
+.aura-103 #app :is(.club-option,.league-chip,.hub-links button,.club-agenda button,.draft-run-match,.tour-bracket article,.tour-upcoming-grid article,.volta-tour-fixtures article) {
+  background: #fbfbf6;
+  color: var(--ink);
+  border-color: var(--ui-line);
+}
+.aura-103 #app :is(.club-option,.league-chip).selected,
+.aura-103 #app :is(.club-option,.league-chip)[aria-pressed="true"] {
+  background: var(--aura-yellow-soft);
+  border-color: #baa334;
+}
+.aura-103 #app :is(.aura-upgrade-panel,.career-summary,.next-match-card,.quick-match-panel,.draft-intro,.tour-cup-live,.tour-pro-hub,.volta-tour,.tour-street-card,.club-preview,.ut-panel,.progression-panel) :is(h2,h3,p,strong,label),
+.aura-103 #app :is(.quick-team-label,.quick-strength strong,.career-club-title h1,.club-option strong,.hub-links h3,.club-agenda strong,.tour-heading h2,.ut-title h2) {
+  color: var(--ink);
+}
+.aura-103 #app :is(.aura-fitness p,.club-option-copy span,.save-info,.quick-search-bar label,.quick-search-bar #quick-search-status,.tour-heading p,.hub-links p,.club-agenda small,.muted-text,.ut-title p,.form-result) {
+  color: var(--ui-muted);
+}
+.aura-103 #app :is(.eyebrow,.accent,.quick-roster-link,.quick-lineup-button,.aura-result-list small) { color: #645300; }
+.aura-103 #app :is(.ut-top,.ut-nav,.table-wrap,.career-season-strip,.club-agenda) { border-color: var(--ui-line) !important; }
+.aura-103 #app :is(.table-wrap,.career-season-strip,.club-agenda,.ut-nav,.ut-top) { background: #fff; color: var(--ink); }
+.aura-103 #app .table :is(th,td) { color: var(--ink); border-color: var(--ui-line); }
+.aura-103 #app .table th { background: #f2f2e9; }
+.aura-103 #app .table tr.highlight { background: #fff7bf; }
+.aura-103 #app .ut-shell { --ut-lime: #665300; --ut-ink: #fff; }
+.aura-103 #app .ut-top h1 { color: var(--ink); }
+.aura-103 #app .ut-currency b { color: var(--ink) !important; }
+.aura-103 #app .ut-nav button { color: #454a53 !important; }
+.aura-103 #app .ut-nav button[aria-current="page"] { background: var(--aura-yellow-soft) !important; color: var(--ink) !important; border-color: #bea324; }
+.aura-103 #app .aura-result-list li > span { color: #405f2e; }
+.aura-103 #app .aura-result-line > b, .aura-103 #app .aura-result-list li > b { background: #fff3a4; color: var(--ink); }
+.aura-103 #app .aura-mode-page { animation: none; }
+.aura-103 #app :is(.quick-search-bar,.ut-filters,.ut-squad-toolbar,.hub-tactics,.quick-strength) {
+  background: #f6f6ee;
+  color: var(--ink);
+  border-color: var(--ui-line);
+}
+.aura-103 #app :is(.ut-filters,.ut-squad-toolbar,.hub-tactics) :is(label,p,span) { color: var(--ui-muted); }
+.aura-103 #app .ut-top { padding: 16px 17px 12px; border-radius: 12px 12px 0 0; }
+.aura-103 #app .ut-nav { padding-inline: 9px; border-radius: 0 0 12px 12px; }
+.aura-103 #app .ut-nav button[aria-current="page"] { box-shadow: inset 0 -2px #d6b300 !important; }
+.aura-103 #app .ut-currency small { color: var(--ui-muted); }
+.aura-103:not(.in-match) #aura-live .live-chip {
+  background: #fff;
+  border-color: #c9ac22;
+  color: var(--ink);
+  box-shadow: 0 4px 12px #302c190f;
+}
+.aura-103:not(.in-match) #aura-live .live-chip b { color: #655500; }
+.aura-103:not(.in-match) #aura-live .live-dot { background: var(--aura-yellow); }
+.aura-103:not(.in-match) #aura-live .live-drawer,
+.aura-103:not(.in-match) .live-announcement { background: #fff; color: var(--ink); border-color: #caba78; }
+.aura-103:not(.in-match) :is(#aura-live .live-drawer,.live-announcement) :is(strong,p,h2,h3) { color: var(--ink); }
+.aura-103 .aura-dream-toolbar { background: #102322; border-color: #315350; }
+.aura-103 .aura-dream-toolbar [data-dream-close] { background: #203f3b; color: #edf7f4; border-color: #578074; }
+
+@media (max-width: 960px) {
+  .aura-103 #app .aura-mode-cards.mode-tabs { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .aura-103 .app-shell .topbar { min-height: 65px; }
+  .aura-103 .app-shell .nav { flex: 1 0 100%; }
+}
+@media (max-width: 580px) {
+  .aura-103 .app-shell .topbar { gap: 7px; }
+  .aura-103 .app-shell .brand-caption { display: none; }
+  .aura-103 .app-shell .header-profile { margin-left: auto; }
+  .aura-103 .app-shell .nav { flex-wrap: nowrap; overflow-x: auto; padding: 2px 1px 4px; }
+  .aura-103 .app-shell .nav button { flex: none; }
+  body.aura-mobile-entry.aura-103 #app .aura-mode-home-hero { grid-template-columns: minmax(0,1fr); }
+  .aura-103 #app .aura-home-cover { order: -1; height: clamp(120px,36vw,180px); clip-path: none; }
+  .aura-103 #app .aura-home-cover img { clip-path: polygon(6% 0,100% 0,100% 100%,2% 100%); object-position: 70% 47%; }
+  .aura-103 #app .aura-home-copy { padding: 19px 16px 13px; }
+  body.aura-mobile-entry.aura-103 #app .aura-mode-home-hero h1 { font-size: clamp(3.25rem,14vw,4.7rem); }
+  .aura-103 #app .aura-mode-home-actions { margin-top: 8px; }
+  .aura-103 #app .aura-mode-home-actions .btn { font-size: .8rem; padding-inline: 12px; }
+  .aura-103 #app .aura-mode-launch { min-height: 159px; padding: 11px 10px 22px; }
+  .aura-103 #app .aura-mode-description { font-size: .75rem; }
+  .aura-103 #app .aura-mode-progress { font-size: .63rem; overflow-wrap: anywhere; }
+  .aura-103 #app .aura-mode-pin { right: 2px; top: 2px; }
+  .aura-103 #app .aura-home-shortcuts .btn { font-size: .72rem; }
+}
+
+@media (max-width: 340px) {
+  .aura-103 #app .aura-mode-cards.mode-tabs { grid-template-columns: minmax(0,1fr); }
+  .aura-103 #app .aura-mode-launch { min-height: 134px; }
+}

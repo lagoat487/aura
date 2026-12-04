@@ -152,3 +152,21 @@ test('paused substitutions preserve the active slot, participants and match rewa
   assert.equal(s.lineup[9],roster[9].id);
   assert.throws(()=>Career.finishMatch(s,result,players,byId));
 });
+
+test('DREAM home resumes an independent fixture without opening or settling the league match',async()=>{
+  const {clubViews}=await import('../dream/club-views-27.js');
+  const s=career();
+  const pending=Club.beginExtra(s,'rivals','ladder');
+  const snapshot=structuredClone(s);
+  const {home}=clubViews({
+    state:()=>s,player:id=>byId.get(id),esc:String,fmt:String,icon:()=>'',
+    heading:(_,title)=>`<h1>${title}</h1>`,btn:(label,action,_,attrs='')=>
+      `<button data-action="${action}" ${attrs}>${label}</button>`,
+  });
+  const menu=home();
+  assert.match(menu,/Retomar encuentro/);
+  assert.match(menu,/data-action="extra-pre" data-id="ladder" data-kind="rivals"/);
+  assert.match(menu,/data-action="pre-match"/);
+  assert.equal(s.clubProgress.pending.id,pending.id);
+  assert.deepEqual(s,snapshot);
+});
