@@ -10,9 +10,9 @@
     if(!Save.save(storage,{...session,club}))return {error:'No se pudo guardar. Tu carta y tus monedas siguen intactas.'};
     return {...result,ok:true,club,cost:0};
   }
-  function discard(storage,session,id,duplicate=false){return change(storage,session,club=>{
+  function remove(club,id,duplicate=false){
     const list=duplicate?club.duplicates:club.owned,index=list.findIndex(p=>(duplicate?p.uid:p.id)===id),player=list[index];
-    if(!player)return {error:'Esta carta ya no está en tu club.'};
+    if(!player)return null;
     const slot=duplicate?-1:club.xi.indexOf(id);list.splice(index,1);
     if(slot>=0){
       club.xi[slot]=null;
@@ -21,8 +21,13 @@
       if(reserve)club.xi[slot]=reserve.id;
     }
     club.lastPack=club.lastPack.filter(p=>duplicate?p.uid!==id:!!p.duplicate||p.id!==id);
-    club.discardUndo={card:clone(player),duplicate,slot};
-    return {player};
+    return {player,slot};
+  }
+  function discard(storage,session,id,duplicate=false){return change(storage,session,club=>{
+    const removed=remove(club,id,duplicate);
+    if(!removed)return {error:'Esta carta ya no está en tu club.'};
+    club.discardUndo={card:clone(removed.player),duplicate,slot:removed.slot};
+    return {player:removed.player};
   });}
   function undo(storage,session){return change(storage,session,club=>{
     const entry=club.discardUndo;if(!entry)return {error:'No hay una carta borrada para recuperar.'};
@@ -35,5 +40,5 @@
     }
     club.discardUndo=null;return {player,duplicate};
   });}
-  return {discard,undo};
+  return {discard,undo,remove};
 });

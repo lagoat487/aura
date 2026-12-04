@@ -14,6 +14,7 @@
   const validPlayer=p=>p&&string(p.id)&&string(p.name)&&string(p.pos)&&validOverall(p);
   function validClub(u,allowedFormations){
     if(!u||typeof u!=="object"||array(u)||!string(u.name)||u.name.length>24||!Number.isSafeInteger(u.coins)||u.coins<0||u.coins>1e12)return false;
+    if(u.adminAdjustmentRevision!==undefined&&!integer(u.adminAdjustmentRevision))return false;
     if(!allowedFormations.has(u.formation)||!array(u.owned)||u.owned.length>8000||!array(u.duplicates)||u.duplicates.length>8000||!array(u.xi)||u.xi.length!==11)return false;
     const ids=new Set(),identities=new Set();
     for(const p of u.owned){

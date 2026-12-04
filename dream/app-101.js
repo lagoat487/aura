@@ -1,6 +1,6 @@
-import * as C from './career.js?v=27-fluido';
+import * as C from './career.js?v=27-10.4';
 import * as Club from './club-progress-27.js?v=27-fluido';
-import { clubViews } from './club-views-27.js?v=27-menus103';
+import { clubViews } from './club-views-27.js?v=27-menus104';
 
 const $=q=>document.querySelector(q), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>new Intl.NumberFormat('es-EC').format(n);
@@ -16,6 +16,7 @@ let players=[],byId=new Map(),countryCodes={},portraits=new Set(),s,page='home',
 let marketView='offers',loadingMatch=false,pauseAfterLoading=false,savedRaw=null,saveConflict=false;
 let showReserves=false,taskPeriod='daily',trainingPlayer='',recruitPosition='';
 let matchPlan={kind:'league',key:''};
+let fixtureFilter='upcoming';
 let filters={query:'',pos:'',country:'',rating:'',sort:'overall',page:1};
 const nav=[
   ['home','Inicio','home'], ['league','Carrera','trophy'], ['team','Plantilla','team'],
@@ -29,19 +30,56 @@ $('#navigation').innerHTML=nav.map(([id,label,i])=>`<button class="nav-item ${id
 $('#settings').innerHTML=icon('settings');
 $('#settings').onclick=showSettings;$('#data-info').onclick=showData;
 function toast(message,error=false){const el=$('#toast');el.textContent=message;el.className='show'+(error?' error':'');clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.className='',4200);}
-function persist(){
+function persist(value=s){
   try{
     if(localStorage.getItem(C.SAVE_KEY)!==savedRaw){
       saveConflict=true;saveFailed=true;$('#save-status').textContent='Partida en otra pestaña';
       toast('La partida cambió en otra pestaña. Recarga para seguir.',true);return false;
     }
-    const updated=JSON.stringify(s);
+    const updated=JSON.stringify(value);
     localStorage.setItem(C.SAVE_KEY,updated);savedRaw=updated;saveFailed=false;
     $('#save-status').innerHTML='<i></i> Partida guardada';return true;
   } catch{
     saveFailed=true;$('#save-status').textContent='Sin guardado';
     toast('El navegador no permite guardar. Descarga una copia en Configuración.',true);return false;
   }
+}
+function profileSnapshot(){
+  if(!s||saveConflict||!savedRaw)return null;
+  const saved=JSON.parse(savedRaw);
+  return {after:AuraProfileAdjustments.revision(saved,AuraProfiles.username()),inventory:{coins:saved.coins,players:saved.roster.map(id=>{
+    const player=Club.effectivePlayer(saved,byId.get(id));
+    return {id,name:player.name,rating:player.overall};
+  })}};
+}
+function removeProfilePlayer(next,id){
+  if(!next.roster.includes(id))return false;
+  const slot=next.lineup.indexOf(id),role=C.FORMATIONS[next.formation][slot];
+  const available=next.roster.filter(key=>key!==id&&!next.lineup.includes(key));
+  let replacement=slot<0?null:available.sort((a,b)=>C.fits(byId.get(b),role)-C.fits(byId.get(a),role)||byId.get(b).overall-byId.get(a).overall)[0];
+  if(slot>=0&&!replacement){
+    const fallback=players.find(player=>player.overall<=65&&C.fits(player,role)===3&&!next.roster.includes(player.id));
+    if(!fallback)throw Error('No hay un suplente para este puesto.');
+    replacement=fallback.id;
+    next.roster.push(replacement);
+    next.watchlist=next.watchlist.filter(key=>key!==replacement);
+  }
+  next.roster=next.roster.filter(key=>key!==id);
+  if(slot>=0)next.lineup[slot]=replacement;
+  next.clubProgress.bench=next.clubProgress.bench.filter(key=>key!==id&&key!==replacement);
+  delete next.clubProgress.training[id];
+  delete next.clubProgress.condition[id];
+  return true;
+}
+function applyProfileCommands(commands){
+  if(!s||saveConflict||match||loadingMatch)return false;
+  const result=AuraProfileAdjustments.apply(s,commands,removeProfilePlayer,AuraProfiles.username());
+  if(!result||!persist(result.club))return false;
+  Object.assign(s,result.club);
+  $('#wallet').textContent=fmt(s.coins);
+  if(result.removed){if(page==='team')render();toast('Jugadores retirados: '+result.removed+'.');}
+  if(result.deducted)toast('Ajuste del creador · −'+fmt(result.deducted)+' monedas.');
+  return true;
 }
 function go(id){
   if(!s||(!nav.some(item=>item[0]===id)&&!extraPages.includes(id)))return;
@@ -69,6 +107,7 @@ const views=clubViews({
   state:()=>s, player:getPlayer, esc, fmt, icon, heading, btn, card, portrait,
   slot:()=>selectedSlot, reserves:()=>showReserves, marketView:()=>marketView,
   position:()=>recruitPosition, trainingPlayer:()=>trainingPlayer, period:()=>taskPeriod,
+  fixtureFilter:()=>fixtureFilter,
 });
 function render(){
   const p=s.clubProgress;
@@ -267,11 +306,16 @@ function changeClub(upgrade, message){
   if(message)toast(message);
 }
 const readActions=new Set(['settings','close-modal','reload','export-save','data-info','pre-match','extra-pre',
-  'bench','reserves','task-period','market-offers','market-watchlist','prev-page','next-page','clear-filters','mac-profile']);
+  'bench','reserves','task-period','market-offers','market-watchlist','prev-page','next-page','clear-filters','mac-profile','fixture-filter']);
 const actions={
   'close-modal':()=>$('#modal').close(), settings:showSettings, reload:()=>location.reload(),
   play:()=>play3D(), 'pre-match':()=>showPreMatch(), 'extra-pre':(id,kind)=>showPreMatch(kind,id),
   simulate, captain:showCaptain,
+  'fixture-filter':id=>{
+    if(!['upcoming','played','all'].includes(id))return;
+    fixtureFilter=id;render();
+    $(`[data-action="fixture-filter"][data-id="${id}"]`)?.focus({preventScroll:true});
+  },
   'result-market':()=>{$('#modal').close();marketView='offers';go('market');},
   'market-offers':()=>{marketView='offers';render();},
   'market-watchlist':()=>{marketView='watchlist';render();},
@@ -376,6 +420,7 @@ window.addEventListener('storage',event=>{
 });
 async function boot(){
   try{
+    await AuraProfiles.ready();
     const [data,images,codes]=await Promise.all(['./dream/data/players.json','./dream/data/portraits.json','./dream/data/countries.json'].map(async url=>{const r=await fetch(url);if(!r.ok)throw Error('No se pudo cargar '+url);return r.json();}));
     players=C.unpack(data);byId=new Map(players.map(p=>[p.id,p]));players.forEach(p=>p.search=normal(`${p.name} ${p.fullName} ${p.club} ${p.country}`));portraits=new Set(images);countryCodes=codes;
     try{
@@ -386,16 +431,21 @@ async function boot(){
     catch{let raw;try{raw=localStorage.getItem(C.SAVE_KEY);if(raw)localStorage.setItem(C.SAVE_KEY+'_recovery_'+Date.now(),raw);}catch{}s=C.newCareer(players);toast('No se pudo cargar la partida. Conservamos una copia de recuperación cuando el navegador lo permite.',true);}
     Club.restoreClub(s);
     persist();$('#catalogue-count').textContent=`${fmt(players.length)} jugadores en el catálogo`;render();
+    syncProfile();
     // Exposes only read-only diagnostics for checking the shipped data and engine.
-    window.AuraDream=Object.freeze({version:'27.0',getSnapshot:()=>structuredClone(s),playerCount:players.length});
+    window.AuraDream=Object.freeze({version:'10.4',getSnapshot:()=>structuredClone(s),playerCount:players.length});
   }catch(err){$('#content').innerHTML=`<div class="loading"><h1>NO PUDIMOS CARGAR TU CARRERA</h1><p>Comprueba tu conexión y vuelve a intentarlo.</p><button class="btn primary" id="retry-load" style="margin-top:20px">VOLVER A INTENTAR</button></div>`;$('#retry-load').onclick=boot;console.error(err);}
 }
+const syncProfile=AuraProfiles.watch('dream',profileSnapshot,applyProfileCommands);
 boot();
 
 // The parent owns mode navigation; DREAM owns only its career save.
 if(window.parent!==window)document.body.classList.add('dream-embedded');
 $('#dream-back-aura').addEventListener('click',event=>{if(window.parent!==window){event.preventDefault();window.parent.postMessage({type:'AURA_DREAM_CLOSE'},location.origin);}});
-window.addEventListener('message',event=>{if(event.origin!==location.origin||event.source!==window.parent)return;if(event.data?.type==='AURA_DREAM_PAUSE'){pauseAfterLoading=true;match?.pause();}});
+window.addEventListener('message',event=>{
+  if(window.parent===window||event.origin!==location.origin||event.source!==window.parent)return;
+  if(event.data?.type==='AURA_DREAM_PAUSE'){pauseAfterLoading=true;match?.pause();}
+});
 
 // Keep the DREAM brand inside this mode when the document base points to AURA.
 document.querySelector(".brand").addEventListener("click",event=>{event.preventDefault();go("home");});

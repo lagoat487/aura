@@ -1,17 +1,20 @@
 .dream-103 {
-  --dream-bg: #0b191d;
-  --dream-panel: #122529;
-  --dream-border: #325054;
-  --dream-muted: #b2c5c6;
-  --cream: #f3fbf5;
-  --lime: #b8f57f;
+  color-scheme: light;
+  --dream-bg: #d8ecff;
+  --dream-panel: #f8fcff;
+  --dream-border: #b2cde7;
+  --dream-muted: #42627f;
+  --dream-blue: #125ca8;
+  --dream-blue-soft: #d8ebff;
+  --cream: #102c4b;
+  --lime: var(--dream-blue);
   --bg: var(--dream-bg);
   --panel: var(--dream-panel);
-  --panel2: #1b3437;
+  --panel2: #e9f4ff;
   --line: var(--dream-border);
   --muted: var(--dream-muted);
   --text: var(--cream);
-  background: radial-gradient(ellipse at 89% 0, #173d3d, transparent 49%), var(--dream-bg);
+  background: radial-gradient(ellipse at 76% 0, #f8fcff 0%, transparent 58%), var(--dream-bg);
 }
 .dream-103 .app-shell { display: grid; grid-template-columns: 202px minmax(0, 1fr); }
 .dream-103 .app-main { margin-left: 0; min-width: 0; }
@@ -21,31 +24,31 @@
   width: auto;
   height: 100dvh;
   padding: 22px 13px 15px;
-  background: #0d1c20;
-  border-color: #294346;
+  background: #edf6ff;
+  border-color: var(--dream-border);
 }
 .dream-103 .sidebar .brand { margin: 0 7px 5px; }
 .dream-103 .sidebar .brand img { width: 30px; }
-.dream-103 .nav-label { margin-inline: 11px; color: #aac0c0; letter-spacing: .11em; }
-.dream-103 .sidebar-rule { background: #294346; }
+.dream-103 .nav-label { margin-inline: 11px; color: var(--dream-muted); letter-spacing: .11em; }
+.dream-103 .sidebar-rule { background: var(--dream-border); }
 .dream-103 .nav-item {
   min-height: 43px;
   border: 1px solid transparent;
-  color: #bacbcc;
+  color: #325777;
   padding-inline: 10px;
 }
-.dream-103 .nav-item:hover { background: #152f34; color: #f5fbf8; }
+.dream-103 .nav-item:hover { background: var(--dream-blue-soft); color: #143c67; }
 .dream-103 .nav-item.active {
-  color: #d9ffbc;
-  border-color: #426c50;
-  background: #1d3f34;
+  color: #10477f;
+  border-color: #a4c6e9;
+  background: #cee5fc;
   box-shadow: inset 2px 0 0 var(--lime);
 }
 .dream-103 .nav-item.active::after { display: none; }
-.dream-103 .dream-back-aura { padding: 7px 9px; color: #d1e8d9; }
+.dream-103 .dream-back-aura { padding: 7px 9px; color: var(--dream-blue); }
 .dream-103.dream-embedded .dream-back-aura { display: none; }
-.dream-103 .sidebar-bottom { color: #a7bfc0; }
-.dream-103 .sidebar-bottom .text-button { color: #b9cfcf; }
+.dream-103 .sidebar-bottom, .dream-103 .sidebar-bottom .text-button { color: var(--dream-muted); }
+.dream-103 .version-label { border-color: var(--dream-border); }
 .dream-103 .topbar {
   position: sticky;
   top: 0;
@@ -54,15 +57,16 @@
   min-height: 73px;
   padding-block: 9px;
   gap: 8px;
-  border-color: #304a4e;
-  background: #102126f5;
+  border-color: var(--dream-border);
+  background: #f4faff;
 }
 .dream-103 .topbar-club { min-width: 0; }
 .dream-103 .topbar-club > div:last-child { min-width: 0; }
 .dream-103 #club-title, .dream-103 #club-subtitle { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dream-103 #club-subtitle, .dream-103 .save-status { color: #b9cecd; }
-.dream-103 .wallet { background: #203639; border-color: #426061; }
-.dream-103 .wallet-label { color: #b4c6c5; }
+.dream-103 #club-subtitle, .dream-103 .save-status { color: var(--dream-muted); }
+.dream-103 .wallet { background: #e6f2ff; border-color: var(--dream-border); }
+.dream-103 .wallet-label, .dream-103 .icon-button svg { color: var(--dream-muted); }
+.dream-103 .wallet-tokens .token-mark { color: var(--dream-blue); }
 .dream-103 #content { padding-top: clamp(15px, 2.1vw, 25px); }
 .dream-103 #content:focus { outline: none; }
 .dream-103 .page-heading { margin-bottom: 16px; }
@@ -71,12 +75,12 @@
   border-radius: 14px;
   background: var(--dream-panel);
   border-color: var(--dream-border);
-  box-shadow: 0 5px 15px #030a0d30;
+  box-shadow: 0 5px 16px #204b7814;
 }
-.dream-103 .app-main .btn { min-height: 42px; border-radius: 8px; }
-.dream-103 .app-main .btn.primary { background: var(--lime); color: #122715; border-color: #a6e16f; }
-.dream-103 .app-main .btn.secondary { background: #223a3c; color: #e7f5ee; border-color: #4b6969; }
-.dream-103 :is(button, a, select, input):focus-visible { outline: 2px solid #d5fdbb; outline-offset: 3px; }
+.dream-103 :is(.app-main, dialog) .btn { min-height: 42px; border-radius: 8px; }
+.dream-103 :is(.app-main, dialog) .btn:not(.primary) { background: #e9f4ff; color: #143c67; border-color: var(--dream-border); }
+.dream-103 :is(.app-main, dialog) .btn.primary { background: var(--dream-blue); color: #fff; border-color: var(--dream-blue); }
+.dream-103 :is(button, a, select, input):focus-visible { outline: 2px solid #246cc2; outline-offset: 3px; }
 .dream-103 .dream-section-nav {
   display: flex;
   align-items: center;
@@ -86,18 +90,18 @@
   padding: 5px;
   border: 1px solid var(--dream-border);
   border-radius: 10px;
-  background: #14272b;
+  background: #edf6ff;
 }
 .dream-103 .dream-section-nav button {
   min-height: 39px;
   padding: 6px 13px;
   flex: 0 0 auto;
   border-radius: 6px;
-  color: #cadbd7;
+  color: #325777;
   font-weight: 700;
 }
-.dream-103 .dream-section-nav button:hover { background: #203b3d; }
-.dream-103 .dream-section-nav button[aria-current="page"] { background: var(--lime); color: #152917; }
+.dream-103 .dream-section-nav button:hover { background: var(--dream-blue-soft); }
+.dream-103 .dream-section-nav button[aria-current="page"] { background: var(--dream-blue); color: #fff; }
 
 .dream-103 .dream-home-grid { gap: 13px; grid-template-columns: minmax(0, 1.65fr) minmax(260px, 1fr); }
 .dream-103 .dream-feature {
@@ -105,21 +109,23 @@
   padding: clamp(18px, 3vw, 34px);
   align-items: center;
   border-radius: 16px;
-  border-color: #4a6b64;
+  border-color: #698fb6;
   background-position: 65% 50%;
+  background-color: #173655;
+  color: #f4faff;
 }
 .dream-103 .dream-feature::before {
-  background: linear-gradient(90deg, #09181bf5 0%, #102327c7 47%, #142b301a 100%),
-              linear-gradient(0deg, #081719b7, transparent 55%);
+  background: linear-gradient(90deg, #0a2440f5 0%, #132f58d9 46%, #1c4d7f22 100%),
+              linear-gradient(0deg, #092038b7, transparent 55%);
 }
 .dream-103 .feature-copy { max-width: 100%; }
 .dream-103 .feature-overline {
   display: inline-block;
   padding: .35em .7em;
-  border: 1px solid #8cc8715c;
+  border: 1px solid #a7d7ff77;
   border-radius: 4px;
-  background: #1a3b2de8;
-  color: #defcca;
+  background: #173a66;
+  color: #ddecff;
   font-size: .78rem;
 }
 .dream-103 .feature-copy h2 { font-size: clamp(2.55rem, 4.9vw, 4.25rem); max-width: none; margin: 10px 0 16px; }
@@ -128,18 +134,19 @@
   max-width: 100%;
   gap: 12px;
   padding: 9px 12px;
-  border: 1px solid #789b9870;
+  border: 1px solid #7aabe070;
   border-radius: 9px;
-  background: #0c1b20cf;
+  background: #0c2545cf;
 }
 .dream-103 .feature-team { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .dream-103 .feature-team .dream-crest { width: 30px; height: 32px; font-size: .74rem; }
 .dream-103 .feature-team strong { font-size: clamp(.83rem, 1.26vw, 1.02rem); line-height: 1.15; overflow-wrap: anywhere; }
-.dream-103 .feature-vs { font: 800 .74rem var(--display); color: #b3c3c5; }
+.dream-103 .feature-vs { font: 800 .74rem var(--display); color: #b8d3f2; }
 .dream-103 .feature-actions { margin-top: 17px; }
-.dream-103 .standings-preview .dream-standings tbody tr:not(.dream-standing-own):nth-child(odd) { background: #ffffff04; }
-.dream-103 .dream-standing-own { background: #24473d; color: #e0ffca; }
-.dream-103 .dream-season-progress { display: grid; gap: 5px; margin: 0 0 9px; color: #c3d6d1; font-size: .8rem; }
+.dream-103 .standings-preview .dream-standings tbody tr:not(.dream-standing-own):nth-child(odd) { background: #edf6ff; }
+.dream-103 .dream-standings thead { color: var(--dream-muted); }
+.dream-103 .dream-standing-own { background: #d8ebff; color: #113a64; }
+.dream-103 .dream-season-progress { display: grid; gap: 5px; margin: 0 0 9px; color: var(--dream-muted); font-size: .8rem; }
 .dream-103 .dream-season-progress progress { height: 6px; }
 .dream-103 .dream-intro-callout, .dream-103 .dream-form-strip {
   display: flex;
@@ -149,8 +156,8 @@
   gap: 8px 14px;
   margin-block: 12px;
   padding: 11px 15px;
-  background: #183239;
-  border: 1px solid #3a5960;
+  background: #edf6ff;
+  border: 1px solid var(--dream-border);
   border-radius: 10px;
 }
 .dream-103 .dream-pending { border-inline-start: 4px solid var(--lime); }
@@ -164,26 +171,55 @@
   min-height: 83px;
   padding: 10px 11px;
   gap: 8px;
-  border-color: #3b565a;
+  border-color: var(--dream-border);
   border-radius: 10px;
-  background: linear-gradient(128deg, #172c32, #15262b);
+  background: var(--dream-panel);
 }
-.dream-103 .hub-tile:hover { border-color: var(--tile); background: #213a3c; }
+.dream-103 :is(.hub-tile, .cup-panel) { --tile: var(--dream-blue); }
+.dream-103 :is(.hub-tile, .cup-panel).amber { --tile: #89591d; }
+.dream-103 :is(.hub-tile, .cup-panel).pine { --tile: #296874; }
+.dream-103 :is(.hub-tile, .cup-panel).mint { --tile: #236857; }
+.dream-103 .hub-tile:hover { border-color: var(--tile); background: #edf6ff; }
 .dream-103 .hub-tile-icon {
   width: 34px;
   height: 34px;
   border-radius: 7px;
-  background: color-mix(in srgb, var(--tile) 13%, #142b34);
+  color: var(--tile, var(--dream-blue));
+  background: color-mix(in srgb, var(--tile, var(--dream-blue)) 13%, white);
 }
 .dream-103 .hub-tile-label { flex: 1; min-width: 0; }
-.dream-103 .hub-tile strong { display: block; color: #f0faee; line-height: 1.17; }
-.dream-103 .hub-tile small { display: block; color: #b7cccc; line-height: 1.15; margin-top: 3px; }
+.dream-103 .hub-tile strong { display: block; color: var(--text); line-height: 1.17; }
+.dream-103 .hub-tile small { display: block; color: var(--dream-muted); line-height: 1.15; margin-top: 3px; }
 .dream-103 .hub-tile-arrow { flex: none; color: var(--tile); }
 .dream-103 .hub-tile-arrow svg { width: 16px; height: 16px; vertical-align: middle; stroke: currentColor; fill: none; stroke-width: 1.7; }
 .dream-103 .dream-management-grid { grid-template-columns: repeat(5,minmax(0,1fr)); }
 .dream-103 .dream-management-grid .hub-tile { gap: 6px; }
 .dream-103 .dream-management-grid .hub-tile-arrow { display: none; }
-.dream-103 .app-footer { color: #a3babb; }
+.dream-103 .app-footer, .dream-103 .app-footer b, .dream-103 .cup-history summary { color: var(--dream-muted); }
+.dream-103 .fixture-filters { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 10px; }
+.dream-103 .fixture-filters .btn { padding: 7px 12px; }
+.dream-103 .fixture-row {
+  display: grid;
+  grid-template-columns: minmax(75px, .7fr) minmax(0, 2fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 9px;
+  border-color: var(--dream-border);
+  color: var(--dream-muted);
+  font-size: .83rem;
+}
+.dream-103 .fixture-row strong { color: var(--text); }
+.dream-103 .fixture-row b { font-size: .83rem; font-weight: 700; }
+.dream-103 .fixture-next { background: var(--dream-blue-soft); border-radius: 6px; }
+.dream-103 :is(dialog, input, select, .kit-button) { background: var(--dream-panel); color: var(--text); border-color: var(--dream-border); }
+.dream-103 .kit-button[aria-pressed="true"] { background: var(--dream-blue-soft); border-color: var(--dream-blue); }
+.dream-103 .currency-tag { background: #f7ead4; color: #75470e; }
+.dream-103 .token-tag { background: #d8ebff; color: #184e80; }
+.dream-103 .save-warning, .dream-103 #toast.error { background: #fff0eb; color: #8c3425; border-color: #dfaaa0; }
+.dream-103 #toast { background: #eaf5ff; color: var(--text); border-color: var(--dream-border); }
+.dream-103 :is(.player-card, .pitch-card, .bench-card) { --lime: #c3e7ff; }
+.dream-103 #match-screen { --lime: #b8f57f; --text: #f3fbf5; color: var(--text); color-scheme: dark; }
+.dream-103 #match-screen :is(button, a):focus-visible { outline-color: var(--lime); }
 
 @media (max-width: 1190px) {
   .dream-103 .app-shell { grid-template-columns: 168px minmax(0, 1fr); }
@@ -208,7 +244,7 @@
     width: 100%;
     height: calc(59px + env(safe-area-inset-bottom));
     padding: 3px max(4px, env(safe-area-inset-right)) env(safe-area-inset-bottom) max(4px, env(safe-area-inset-left));
-    background: #102327fa;
+    background: #edf6ff;
   }
   .dream-103 .sidebar nav {
     display: grid;
@@ -239,7 +275,7 @@
     left: 8px;
     margin: 0;
     border-radius: 7px;
-    background: #183436;
+    background: #edf6ff;
   }
   .dream-103 .topbar { min-height: 57px; }
   .dream-103 .topbar .save-status { display: none; }

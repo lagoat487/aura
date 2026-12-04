@@ -356,8 +356,11 @@ body.aura-103 #app .aura-mode-tile--dream { background: linear-gradient(140deg, 
 .aura-103:not(.in-match) #aura-live .live-drawer,
 .aura-103:not(.in-match) .live-announcement { background: #fff; color: var(--ink); border-color: #caba78; }
 .aura-103:not(.in-match) :is(#aura-live .live-drawer,.live-announcement) :is(strong,p,h2,h3) { color: var(--ink); }
-.aura-103 .aura-dream-toolbar { background: #102322; border-color: #315350; }
-.aura-103 .aura-dream-toolbar [data-dream-close] { background: #203f3b; color: #edf7f4; border-color: #578074; }
+.aura-103 .aura-dream-mode { background: #d8ecff; }
+.aura-103 .aura-dream-toolbar { background: #f4faff; border-color: #b2cde7; color: #102c4b; }
+.aura-103 .aura-dream-toolbar strong span { color: #125ca8; }
+.aura-103 .aura-dream-toolbar [data-dream-close] { background: #d8ebff; color: #143c67; border-color: #a4c6e9; }
+.aura-103 .aura-dream-loading { color: #143c67; }
 
 @media (max-width: 960px) {
   .aura-103 #app .aura-mode-cards.mode-tabs { grid-template-columns: repeat(2,minmax(0,1fr)); }

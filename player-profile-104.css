@@ -1,0 +1,43 @@
+.aura-profile-gate {
+  position: fixed;
+  width: min(calc(100% - 28px), 460px);
+  max-height: calc(100dvh - 28px);
+  margin: auto;
+  padding: clamp(18px, 5vw, 30px);
+  border: 1px solid #a4bfdb;
+  border-radius: 16px;
+  background: #f8fcff;
+  color: #15324e;
+  box-shadow: 0 20px 75px #0c2c5370;
+  font: 16px/1.5 system-ui, sans-serif;
+}
+.aura-profile-gate::backdrop { background: #112b469d; backdrop-filter: blur(5px); }
+.aura-profile-gate h2 { color: inherit; font: 800 clamp(22px, 5vw, 30px)/1.1 system-ui, sans-serif; margin: 0 0 8px; }
+.aura-profile-gate p { color: #405d79; margin: 0 0 14px; }
+.aura-profile-gate label { display: block; font-weight: 700; }
+.aura-profile-gate input {
+  width: 100%;
+  min-height: 44px;
+  margin: 5px 0 12px;
+  padding: 8px 10px;
+  border: 1px solid #8baed0;
+  border-radius: 7px;
+  background: white;
+  color: #15324e;
+  font: inherit;
+}
+.aura-profile-gate button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: 7px;
+  background: #125ca8;
+  color: white;
+  font: inherit;
+  font-weight: 700;
+}
+.aura-profile-gate [role="status"] { margin: 8px 0 0; }
+.aura-profile-gate [role="status"]:empty { display: none; }
+.aura-profile-gate :is(input, button):focus-visible { outline: 2px solid #1669b7; outline-offset: 2px; }
+.aura-profile-name { color: #365c81; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }

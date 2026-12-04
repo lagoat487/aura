@@ -78,13 +78,15 @@ test('cached entrypoints can load the private-admin module on demand without dup
  assert.equal(context.UI.getClub().coins,before);assert.equal(notices.filter(s=>s.includes('ilimitadas')).length,1);
 });
 
-test('both entries ship the private unlimited coins with identical tested UI copies and no plaintext redeem code',()=>{
+test('production entries use profile registration with no redemption code scripts',()=>{
  const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
  for(const alias of ['ultimate-ui-61.js','ultimate-ui-62.js','ultimate-ui-63.js','ultimate-ui-64.js','ultimate-ui-65.js','ultimate-ui-66.js'])assert.equal(read(alias),read('ultimate-ui.js'));
- for(const file of ['index.html','mobile.html']){
-  const html=read(file);assert.ok(html.includes('./admin-local-99-unlimitedcodes.js'));assert.ok(html.includes('./admin-local.css?v=local-2'));
-  assert.ok(html.includes('./ultimate-ui-99-starter80.js'));assert.ok(html.indexOf('admin-local-99-unlimitedcodes.js')<html.indexOf('ultimate-ui-99-starter80.js'));
+ for(const file of ['index.html','mobile.html','play.html','dream/index.html','dream/play.html']){
+  const html=read(file);
+  assert.match(html,/player-profile-104\.js/);
+  assert.doesNotMatch(html,/src="\.\/admin-local|href="\.\/admin-local/);
  }
+ assert.doesNotMatch(read('ultimate-ui-99-starter80.js'),/admin-local-credit|Código privado|AuraAdminLocal/);
  assert.equal(read('admin-local-2.js'),read('admin-local.js'));
  assert.doesNotMatch(read('admin-local.js'),/AURA-(?:[A-F0-9]{4}-){4}[A-F0-9]{4}/);
 });

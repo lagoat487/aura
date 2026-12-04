@@ -1,4 +1,4 @@
-import * as C from './career.js?v=27-fluido';
+import * as C from './career.js?v=27-10.4';
 import * as Club from './club-progress-27.js?v=27-fluido';
 
 const PITCH_POSITIONS = {
@@ -55,7 +55,7 @@ export function clubViews(ui) {
       const label=`${game.opponent} ${game.ourGoals}–${game.theirGoals}`;
       return `<li class="rival-result ${outcome}" aria-label="${esc(label)}" title="${esc(label)}">${outcome}</li>`;
     }).join('');
-    return `${heading('AURA DREAM 10.3','Centro de carrera')}
+    return `${heading('AURA DREAM 10.4','Centro de carrera')}
       <div class="dream-home-grid">
         <section class="dream-feature" aria-label="Próximo partido">
           <div class="feature-copy">
@@ -100,7 +100,9 @@ export function clubViews(ui) {
   }
   function league(){
     const s=state(), f=C.fixture(s);
-    const our=C.table(s).find(team=>team.id==='dream'), position=C.table(s).indexOf(our)+1;
+    const leagueTable=C.table(s),position=leagueTable.findIndex(team=>team.id==='dream')+1,our=leagueTable[position-1];
+    const filter=ui.fixtureFilter(),played=s.league.round,total=s.league.fixtures.length;
+    const labels=[['upcoming','Próximos',total-played],['played','Jugados',played],['all','Todos',total]];
     const tally=new Map();
     for(const game of s.history.filter(game=>game.season===s.season)) {
       for(const id of Array.isArray(game.scorers)?game.scorers:[]) {
@@ -122,12 +124,17 @@ export function clubViews(ui) {
         </div>
       </div>
       <section class="dream-panel content-panel"><div class="panel-heading"><h2>Calendario de liga</h2>${link('Resultados','history','secondary')}</div>
-        ${s.league.fixtures.map((games,i)=>{
+        <div class="fixture-filters" role="group" aria-label="Filtrar calendario">
+          ${labels.map(([id,label,count])=>action(`${label} · ${count}`,'fixture-filter',id,filter===id,`aria-pressed="${filter===id}"`)).join('')}
+        </div>
+        ${s.league.fixtures.flatMap((games,i)=>{
           const pair=games.find(game=>game.includes('dream'));
           const result=s.league.results[i]?.find(game=>game.h==='dream'||game.a==='dream');
+          if((filter==='upcoming'&&result)||(filter==='played'&&!result))return [];
           const other=s.league.teams.find(team=>team.id===pair.find(id=>id!=='dream'));
-          return `<div class="fixture-row"><span>J${i+1} · ${pair[0]==='dream'?'Local':'Visitante'}</span><strong>${esc(other.name)}</strong><b>${result?result.score.join('–'):i===s.league.round?'Próximo':'Pendiente'}</b></div>`;
-        }).join('')}
+          const next=i===played;
+          return `<div class="fixture-row${next?' fixture-next':''}"><span>J${i+1} · ${pair[0]==='dream'?'Local':'Visitante'}</span><strong>${esc(other.name)}</strong><b>${result?result.score.join('–'):next?'Próximo':'Pendiente'}</b></div>`;
+        }).join('')||(filter==='played'?'<p>Aún no has jugado partidos de liga esta temporada.</p>':'<p>Ya completaste el calendario de esta temporada.</p>')}
       </section>`;
   }
   function cups(){

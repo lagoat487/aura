@@ -157,6 +157,7 @@ export function validateSave(value,byId){
   if(value.roster.some(id=>!byId.has(id))||new Set(value.roster).size!==value.roster.length)fail();
   if(!Array.isArray(value.lineup)||value.lineup.length!==11||new Set(value.lineup).size!==11||value.lineup.some(id=>!value.roster.includes(id)))fail();
   if(!Number.isFinite(value.coins)||value.coins<0||value.coins>1e12||!Number.isInteger(value.division)||value.division<1||value.division>8||!FORMATIONS[value.formation])fail();
+  if(value.adminAdjustmentRevision!==undefined&&(!Number.isSafeInteger(value.adminAdjustmentRevision)||value.adminAdjustmentRevision<0))fail();
   if(!Number.isInteger(value.season)||value.season<1||!Number.isInteger(value.played)||value.played<0||!Number.isInteger(value.seed)||!Number.isInteger(value.marketRound))fail();
   if(!Array.isArray(value.market)||value.market.length!==8||new Set(value.market).size!==8||value.market.some(id=>!byId.has(id)))fail();
   const watched=value.watchlist??[];
