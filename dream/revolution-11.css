@@ -1,0 +1,51 @@
+.dream-103 #club-mark[data-shape="round"] { clip-path: circle(48%); border-radius: 50%; }
+.dream-103 #club-mark[data-shape="diamond"] { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.dream-103 .pitch-angled {
+  transform: perspective(950px) rotateX(24deg);
+  box-shadow: 0 28px 30px #132e4c42;
+  transform-origin: center;
+}
+.dream-103 .pitch-angled .pitch-card { box-shadow: 0 5px 9px #061c19aa; }
+.dream-103 .stadium-card .btn,
+.dream-103 .kit-grid + .inline-actions { margin-top: 8px; }
+.dream-103 :is(.cup-panel, .settings-form) select { display: block; margin: 5px 0 12px; }
+.dream-103[data-theme="dark"] {
+  color-scheme: dark;
+  --dream-bg: #102941;
+  --dream-panel: #162f4b;
+  --dream-border: #416688;
+  --dream-muted: #b8d2e8;
+  --dream-blue: #85caff;
+  --dream-blue-soft: #274967;
+  --cream: #edf7ff;
+  --panel2: #203d5c;
+  background: radial-gradient(ellipse at 78% 0,#284a6d,transparent 57%),var(--dream-bg);
+}
+.dream-103[data-theme="dark"] :is(.topbar,.sidebar,.wallet,.dream-intro-callout,.dream-form-strip,.dream-section-nav) {
+  background: #192f47;
+}
+.dream-103[data-theme="dark"] :is(.nav-item,.dream-section-nav button) { color: var(--dream-muted); }
+.dream-103[data-theme="dark"] .nav-item.active, .dream-103[data-theme="dark"] .dream-standings .dream-standing-own,
+.dream-103[data-theme="dark"] .standings-preview .dream-standings tbody tr:not(.dream-standing-own):nth-child(odd) {
+  background: var(--dream-blue-soft);
+  color: var(--text);
+}
+.dream-103[data-theme="dark"] :is(.app-main, dialog) .btn:not(.primary) {
+  background: var(--panel2);
+  color: var(--text);
+}
+.dream-103[data-theme="dark"] :is(.app-main, dialog) .btn.primary,
+.dream-103[data-theme="dark"] .dream-section-nav button[aria-current="page"] { color: #11304d; }
+.dream-103[data-theme="dark"] .hub-tile:hover { background: var(--panel2); }
+.dream-103 .aura-profile-gate { color-scheme: light; }
+.dream-103[data-panel="league"]:not([data-theme="dark"]) {
+  background: radial-gradient(ellipse at 75% 5%,#fff 0%,transparent 65%),#cce7ff;
+}
+.dream-103[data-touch-size="compact"] #joystick { scale: .84; transform-origin: bottom left; }
+.dream-103[data-touch-size="compact"] .touch-actions { scale: .85; transform-origin: bottom right; }
+.dream-103[data-touch-size="large"] #joystick { scale: 1.13; transform-origin: bottom left; }
+.dream-103[data-touch-size="large"] .touch-actions { scale: 1.13; transform-origin: bottom right; }
+.dream-103 #free-kick-flight { width: min(100%,420px); height: auto; }
+@media (max-width: 500px) {
+  .dream-103 .pitch-angled { transform: perspective(720px) rotateX(15deg); }
+}

@@ -22,9 +22,11 @@ function bases(formation){
 }
 export const canEnterSlot=(player,index)=>Boolean(player)&&positions(player).includes("GK")===(index===0);
 export class FootballSimulation {
-  constructor({roster,opponentRating=64,formation='4-3-3',duration=120,difficulty='normal',seed=123,onEvent=()=>{},scenario}={}){
+  constructor({roster,opponentRating=64,formation='4-3-3',duration=120,difficulty='normal',seed=123,onEvent=()=>{},scenario,weather='clear'}={}){
     this.duration=duration;this.difficulty=difficulty;this.random=seeded(seed);this.onEvent=onEvent;this.elapsed=0;this.half=1;this.attack=1;this.score=[0,0];this.shots=[0,0];this.tackles=[0,0];this.finished=false;this.paused=false;this.freeze=0;this.ball={x:0,z:0,y:.32,vx:0,vz:0,vy:0,lastTeam:0};this.owner=null;this.kickLock=0;this.lastKicker=null;this.lastKickerTime=0;this.controlled=9;this.players=[];this.time=0;this.message='';
     this.scorers=[];
+    this.assists=[];
+    this.weather=weather;this.seed=seed;
     const base=bases(formation);
     for(let team=0;team<2;team++)for(let i=0;i<11;i++){
       const data=team===0?roster?.[i]:null,overall=data?.overall||opponentRating;
@@ -57,20 +59,38 @@ export class FootballSimulation {
     return true;
   }
   get virtualMinute(){return Math.min(90,this.elapsed/this.duration*90);}
+  get opponentLevel(){
+    if(this.difficulty!=='adaptive')return this.difficulty;
+    if(this.virtualMinute<20)return 'normal';
+    const difference=this.score[0]-this.score[1];
+    return difference>=2?'hard':difference<=-2?'easy':'normal';
+  }
   direction(team){return (team===0?1:-1)*this.attack;}
   emit(type,extra={}){this.onEvent({type,...extra});}
   resetKickoff(team){
     for(const p of this.players){const dir=this.direction(p.team);p.x=p.baseX*dir;p.z=p.baseZ*dir;p.vx=0;p.vz=0;p.ownerTime=0;p.cooldown=.8;}
     const selected=this.players.find(p=>p.team===0&&p.role==='ST')?.index??9;
-    const taker=this.players[team*11+selected],dir=this.direction(team);taker.x=-dir;taker.z=0;taker.dirX=dir;taker.dirZ=0;this.owner=taker;this.ball={x:0,z:0,y:.32,vx:0,vz:0,vy:0,lastTeam:team};this.controlled=selected;this.lastKicker=null;this.receiving=null;this.kickLock=.5;
+    const taker=this.players[team*11+selected],dir=this.direction(team);taker.x=-dir;taker.z=0;taker.dirX=dir;taker.dirZ=0;this.owner=taker;this.ball={x:0,z:0,y:.32,vx:0,vz:0,vy:0,lastTeam:team};this.controlled=selected;this.lastKicker=null;this.receiving=null;this.passFrom=null;this.assistCandidate=null;this.kickLock=.5;
   }
   move(p,targetX,targetZ,dt,sprint=false){
     const dx=targetX-p.x,dz=targetZ-p.z,d=Math.hypot(dx,dz);let speed=(4.9+(p.pace/100)*2.0)*(sprint?1.32:1)*(p.stamina*.22+.78);
-    if(p.team===1)speed*=this.difficulty==='easy'?.86:this.difficulty==='hard'?1.06:.96;
-    const maxStep=speed*dt;if(d>.08){const n={x:dx/d,z:dz/d},step=Math.min(d,maxStep);p.x+=n.x*step;p.z+=n.z*step;p.vx=n.x*step/dt;p.vz=n.z*step/dt;p.dirX=n.x;p.dirZ=n.z;}else{p.vx=0;p.vz=0;}
+    if(p.team===1){
+      const level=this.opponentLevel;
+      speed*=level==='easy'?.86:level==='hard'?1.06:.96;
+    }
+    const heading=d>.08?normalize(dx,dz):{x:0,z:0},targetSpeed=Math.min(speed,d*5);
+    const vx=heading.x*targetSpeed-p.vx,vz=heading.z*targetSpeed-p.vz;
+    const acceleration=Math.min(1,(sprint?14:19)*dt/(Math.hypot(vx,vz)||1));
+    p.vx+=vx*acceleration;p.vz+=vz*acceleration;
+    p.x+=p.vx*dt;p.z+=p.vz*dt;
+    if(Math.hypot(p.vx,p.vz)>.18){const direction=normalize(p.vx,p.vz);p.dirX=direction.x;p.dirZ=direction.z;}
     p.x=clamp(p.x,-51.4,51.4);p.z=clamp(p.z,-33,33);p.stamina=clamp(p.stamina+(sprint?-.018:.012)*dt,.2,1);
   }
-  setOwner(p){this.owner=p;this.receiving=null;p.ownerTime=0;this.ball.lastTeam=p.team;this.ball.vx=0;this.ball.vz=0;this.ball.vy=0;this.ball.y=.32;}
+  setOwner(p){
+    if(this.passFrom?.team===p.team&&this.passFrom.id!==p.id)this.assistCandidate={id:this.passFrom.id,shooter:p.id,until:this.time+7};
+    else if(this.owner!==p)this.assistCandidate=null;
+    this.passFrom=null;this.owner=p;this.receiving=null;p.ownerTime=0;this.ball.lastTeam=p.team;this.ball.vx=0;this.ball.vz=0;this.ball.vy=0;this.ball.y=.32;
+  }
   kick(p,tx,tz,speed,lift=0){
     const n=normalize(tx-p.x,tz-p.z);this.owner=null;this.receiving=null;this.ball.x=p.x+n.x*.95;this.ball.z=p.z+n.z*.95;this.ball.y=.42;this.ball.vx=n.x*speed;this.ball.vz=n.z*speed;this.ball.vy=lift;this.ball.lastTeam=p.team;this.lastKicker=p;this.lastKickerTime=1;this.kickLock=.18;p.cooldown=.65;
   }
@@ -115,6 +135,7 @@ export class FootballSimulation {
     const speed=lofted?Math.min(25,15+p.passing*.10):17+p.passing*.045+clamp((range-18)*.38,0,11);
     const lift=lofted?clamp(range/speed*4.9,3,8):.25;
     this.kick(p,target.x+target.vx*.36,target.z+target.vz*.36,speed,lift);
+    this.passFrom=p;
     this.receiving={index:p.team*11+target.index,until:this.time+(lofted?2.8:1.8)};
     if(p.team===0)this.controlled=target.index;
     this.emit('pass',{team:p.team});
@@ -135,7 +156,7 @@ export class FootballSimulation {
     else if(!this.owner&&distance(p,this.ball)<2.5&&this.ball.y<1.8)this.setOwner(p);
   }
   restart(kind,team,x,z){
-    this.owner=null;this.freeze=1.2;this.ball={x:clamp(x,-51,51),z:clamp(z,-33,33),y:.32,vx:0,vz:0,vy:0,lastTeam:team};
+    this.owner=null;this.passFrom=null;this.assistCandidate=null;this.freeze=1.2;this.ball={x:clamp(x,-51,51),z:clamp(z,-33,33),y:.32,vx:0,vz:0,vy:0,lastTeam:team};
     const taker=this.players.filter(p=>p.team===team&&(kind==='goal-kick'?p.index===0:p.index!==0)).sort((a,b)=>distance(a,this.ball)-distance(b,this.ball))[0];
     // Moving the restart taker is restricted to a dead ball, never open play.
     taker.x=this.ball.x-this.direction(team)*.8;taker.z=this.ball.z;this.setOwner(taker);taker.cooldown=.8;if(team===0)this.controlled=taker.index;
@@ -197,13 +218,17 @@ export class FootballSimulation {
       }
     }else{
       const b=this.ball,before={x:b.x,y:b.y,z:b.z};b.x+=b.vx*dt;b.z+=b.vz*dt;b.y+=b.vy*dt;b.vy-=9.8*dt;
-      if(b.y<.32){b.y=.32;b.vy=Math.abs(b.vy)>.9?-b.vy*.35:0;}
-      const friction=Math.exp(-(b.y<=.34?1.05:.10)*dt);b.vx*=friction;b.vz*=friction;
+      const weather=globalThis.AuraMatchWeather,surface=weather?.conditions[weather.playing(this)];
+      if(b.y<.32){b.y=.32;b.vy=Math.abs(b.vy)>.9?-b.vy*.35*(surface?.bounce??1):0;}
+      const friction=Math.exp(-(b.y<=.34?1.05*(surface?.drag??1):.10)*dt);b.vx*=friction;b.vz*=friction;
       const goal=crossingGoal(before,b);
       if(goal){
         const team=goal===this.direction(0)?0:1, scorer=this.lastKicker?.team===team?this.lastKicker:null;
         this.score[team]++;
-        if(team===0&&scorer)this.scorers.push(scorer.id);
+        if(team===0&&scorer){
+          this.scorers.push(scorer.id);
+          if(this.assistCandidate?.shooter===scorer.id&&this.assistCandidate.until>=this.time)this.assists.push(this.assistCandidate.id);
+        }
         this.emit('goal',{team,score:[...this.score],scorer:scorer?.name});
         this.resetKickoff(1-team);this.freeze=3;return;
       }

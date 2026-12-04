@@ -58,8 +58,8 @@ test("new and legacy saved event tabs keep club inventory, gift and SBC progress
  const old=structuredClone(u);delete old.barcelonaGiftClaimed;const legacy=Save.unpack(JSON.stringify({version:1,club:old,tab:"barcelona",matchToken:3}),forms);
  assert.deepEqual(legacy.club,old);assert.equal(legacy.tab,"barcelona");
 });
-test("both production entries load the 10.4 theme after earlier styles and keep the event dependencies",()=>{
- for(const file of ["index.html","mobile.html"]){const html=read(file);assert.match(html,/<title>AURA 27 · VISION 10\.4/);assert.ok(html.indexOf("aura-6.css")>html.indexOf("mobile-mode.css"));assert.ok(html.indexOf("magia-event.css")>html.indexOf("aura-6.css"));assert.ok(html.indexOf("match-vision-96.css")>html.indexOf("magia-event.css"));assert.ok(html.indexOf("vision-103.css")>html.indexOf("vision-102.css"));assert.ok(html.indexOf("current-events-66.js")<html.indexOf("ultimate-ui-99-starter80.js"));}
+test("both production entries load the 11.0 theme after earlier styles and keep the event dependencies",()=>{
+ for(const file of ["index.html","mobile.html"]){const html=read(file);assert.match(html,/<title>AURA 27 · REVOLUTION 11\.0/);assert.ok(html.indexOf("aura-6.css")>html.indexOf("mobile-mode.css"));assert.ok(html.indexOf("magia-event.css")>html.indexOf("aura-6.css"));assert.ok(html.indexOf("match-vision-96.css")>html.indexOf("magia-event.css"));assert.ok(html.indexOf("vision-103.css")>html.indexOf("vision-102.css"));assert.ok(html.indexOf("current-events-66.js")<html.indexOf("ultimate-ui-99-starter80.js"));}
  for(const ext of ["js","css"])assert.equal(read("barcelona-event."+ext),read("barcelona-event-6."+ext));
  for(const name of ["ultimate-team","ultimate-ui","ultimate-save","evolution-ui","game"])assert.equal(read(name+".js"),read(name+(name==="game"?"-6.js":"-61.js")));
 });
@@ -84,7 +84,7 @@ test('retirement release keeps card styling and uses fresh coherent UT sources o
   assert.equal(read(name+'-62.js'),read(name+'.js'));
   for(const entry of ['index.html','mobile.html'])assert.ok(read(entry).includes(name==='ultimate-team'?'./ultimate-team-99-cleanstart.js':name==='ultimate-ui'?'./ultimate-ui-99-starter80.js':'./'+name+(name==='ultimate-save'?'-99-starter80.js':'-66.js?v=6.6-champions')));
  }
- for(const entry of ['index.html','mobile.html'])assert.ok(read(entry).includes('./evolution-ui-99-control2.js?v=10.2'));
+ for(const entry of ['index.html','mobile.html'])assert.ok(read(entry).includes('./evolution-ui-99-control2.js?v=11.0'));
  for(const entry of ['index.html','mobile.html']){
   assert.match(read(entry),/argentina-event\.css/);assert.doesNotMatch(read(entry),/src="\.\/argentina-event\.js/);
  }

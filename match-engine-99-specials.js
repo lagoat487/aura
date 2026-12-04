@@ -41,8 +41,9 @@
       stats:[0,1].map(()=>({shots:0,onTarget:0,passes:0,completed:0,throughBalls:0,crosses:0,interceptions:0,fouls:0,yellows:0,reds:0,penalties:0,saves:0,parries:0,claims:0,tackles:0,possession:0,xg:0,keyPasses:0,blockedShots:0})),
       benches:sides.map(t=>(t.bench||[]).filter(p=>p&&typeof p.id==="string").map(p=>({...p}))),
       participants:sides.map(t=>t.players.map(p=>p.id)),substitutions:[],
-      difficulty:clamp(Number(options.difficulty)||1,.65,1.4),weather:options.weather==="rain"?"rain":"clear",tactic:options.tactic||"balanced",aiTactic:"balanced",setPiece:null,restart:null,wallFlight:null,goals:[],playerStats:Object.create(null),assistWindow:null,shotAssist:null,rng,seed:options.seed};
+      difficulty:clamp(Number(options.difficulty)||1,.65,1.4),weather:globalThis.AuraMatchWeather?.modes.includes(options.weather)?options.weather:options.weather==="rain"?"rain":"clear",tactic:options.tactic||"balanced",aiTactic:"balanced",setPiece:null,restart:null,wallFlight:null,goals:[],playerStats:Object.create(null),assistWindow:null,shotAssist:null,rng,seed:options.seed};
     if(options.playerLock){const index=players.findIndex(p=>p.team===0&&p.id===options.playerLock);if(index<1)throw Error("El jugador de carrera debe ser titular y de campo.");game.playerLock=options.playerLock;}
+    game.referee=options.referee??'balanced';
     for(const p of players)playerStat(game,p);
     reset(game,0);return game;
   }
@@ -222,9 +223,11 @@
   function whistleFoul(game,offender,victim,force=false){
     if(offender.sentOff||victim.sentOff||offender.team===victim.team)return false;
     const team=victim.team,spot={x:clamp(victim.x,-48,48),z:clamp(victim.z,-31,31)};
-    const penalty=inKeeperArea(game,offender,spot);
+    const ref=globalThis.AuraMatchReferee,review=ref?.decidePenalty(spot.x,spot.z,direction(game,team),game.referee);
+    const penalty=review?.penalty??inKeeperArea(game,offender,spot);
+    const discipline=ref?.profiles[game.referee]?.discipline??1;
     game.stats[offender.team].fouls++;
-    if(game.rng()<(force?.4:.17)){
+    if(game.rng()<(force?.4:.17)*discipline){
       offender.yellows++;game.stats[offender.team].yellows++;playerStat(game,offender).yellows++;
       event(game,"yellow","Amarilla para "+offender.name,{team:offender.team,player:offender.id});
       if(offender.yellows>=2||(force&&game.rng()<.08)){
@@ -249,6 +252,10 @@
       game.setPiece={kind:"free-kick",team,wall:arrangeWall(game,team,spot)};
     }
     event(game,"foul",penalty?"¡Penalti!":"Falta de "+offender.name,{team:offender.team,player:offender.id,penalty});
+    if(review?.review){
+      game.restart.settle+=1.1;
+      event(game,'review',review.overturned?(penalty?'VAR · Se corrige a penalti':'VAR · La falta fue fuera del área'):(penalty?'VAR · Penalti confirmado':'VAR · Tiro libre confirmado'),{team,penalty,overturned:review.overturned});
+    }
     return true;
   }
   function arrangeWall(game,team,spot){
@@ -653,8 +660,12 @@
     }
     b.freeTime+=dt;const velocity=Math.hypot(b.vx,b.vy,b.vz);if(velocity>PVF.tuning.maxBallSpeed){const scale=PVF.tuning.maxBallSpeed/velocity;b.vx*=scale;b.vy*=scale;b.vz*=scale;}const previousX=b.x,previousZ=b.z,previousY=b.y;
     b.x+=b.vx*dt;b.z+=b.vz*dt;b.y+=b.vy*dt;b.vy-=PVF.tuning.gravity*dt;b.vz+=(b.spin||0)*dt;b.spin=(b.spin||0)*Math.exp(-dt*1.5);
-    if(b.y<.22){b.y=.22;b.vy=Math.abs(b.vy)>.9?-b.vy*(game.weather==="rain"?.35:PVF.tuning.bounce):0;}
-    const drag=Math.exp(-dt*(b.y<.3?(game.weather==="rain"?.36:PVF.tuning.groundDrag):PVF.tuning.airDrag));b.vx*=drag;b.vz*=drag;
+    const weather=globalThis.AuraMatchWeather?.playing(game)??game.weather;
+    const surface=globalThis.AuraMatchWeather?.conditions[weather];
+    const bounce=weather==="rain"?.35:PVF.tuning.bounce*(surface?.bounce??1);
+    const friction=weather==="rain"?.36:PVF.tuning.groundDrag*(surface?.drag??1);
+    if(b.y<.22){b.y=.22;b.vy=Math.abs(b.vy)>.9?-b.vy*bounce:0;}
+    const drag=Math.exp(-dt*(b.y<.3?friction:PVF.tuning.airDrag));b.vx*=drag;b.vz*=drag;
     if(wallContact(game,{x:previousX,y:previousY,z:previousZ}))return;
     if(keeperContact(game,{x:previousX,y:previousY,z:previousZ},keeperStarts))return;
     if(Math.abs(b.x)>52.5){

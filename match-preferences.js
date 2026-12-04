@@ -20,13 +20,14 @@
  });
  const choices=Object.freeze({
   seconds:[120,180,300,480],difficulty:[.68,.82,1,1.16,1.34],
-  stadium:["night","sunset","day"],weather:["clear","rain"],
+  stadium:["night","sunset","day"],weather:["clear","rain","fog","snow","dynamic"],
   quality:["low","medium","high","ultra","fluid"],camera:["broadcast","tele","wide","tactical","immersive","stadium"],
   sound:[true,false],localTwoPlayer:[true,false],controls:["provision","classic"]
  });
  function valid(data){
   return !!data&&typeof data==="object"&&!Array.isArray(data)&&
-    Object.keys(DEFAULTS).every(k=>(k==="controls"&&data[k]===undefined)||(Object.hasOwn(data,k)&&choices[k].includes(data[k])));
+    Object.keys(DEFAULTS).every(k=>(k==="controls"&&data[k]===undefined)||(Object.hasOwn(data,k)&&choices[k].includes(data[k])))&&
+    (data.referee===undefined||['balanced','strict','lenient'].includes(data.referee));
  }
  function load(storage){
   try{

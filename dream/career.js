@@ -1,6 +1,13 @@
 export const VERSION = 3;
 export const SAVE_KEY = 'aura_dream_career_v03';
 export const WATCH_LIMIT = 20;
+export const KEY_OPTIONS={
+  pass:['KeyE','KeyJ','KeyX','KeyF'],shoot:['Space','KeyK','KeyC','KeyG'],loft:['KeyL','KeyR','KeyT'],
+  tackle:['KeyV','KeyB','KeyH'],change:['KeyQ','KeyZ','KeyU'],
+};
+export const keyLayout=settings=>Object.fromEntries(Object.entries(KEY_OPTIONS).map(([action,allowed])=>[
+  action,allowed.includes(settings?.keys?.[action])?settings.keys[action]:allowed[0],
+]));
 export const DIVISIONS = ['División Élite', 'División Legendaria', 'División Diamante', 'División Platino', 'División Oro', 'División Plata', 'División Bronce', 'División Academia'];
 export const FORMATIONS = {
   '4-3-3': ['GK','LB','CB','CB','RB','CM','CDM','CM','LW','ST','RW'],
@@ -169,11 +176,14 @@ export function validateSave(value,byId){
   for(const t of l.teams){if(!template.teams.some(x=>x.id===t.id)||typeof t.name!=='string'||t.name.length>40)fail();for(const k of ['played','w','d','l','gf','ga','pts'])if(!Number.isInteger(t[k])||t[k]<0||t[k]>1000)fail();if(t.played!==l.round||t.w+t.d+t.l!==t.played||t.pts!==t.w*3+t.d)fail();}
   if(!Array.isArray(l.results)||l.results.length!==l.round||!Array.isArray(value.history)||value.history.length>100)fail();
   if(value.history.some(h=>!h||typeof h.opponent!=='string'||typeof h.id!=='string'||['ourGoals','theirGoals','reward'].some(k=>!Number.isFinite(h[k]))))fail();
-  if(!value.settings||!['easy','normal','hard'].includes(value.settings.difficulty)||![90,120,180].includes(value.settings.duration)||!['broadcast','wide','stadium','tele','immersive'].includes(value.settings.camera))fail();
+  if(!value.settings||!['easy','normal','hard','adaptive'].includes(value.settings.difficulty)||![90,120,180].includes(value.settings.duration)||!['broadcast','wide','stadium','tele','immersive'].includes(value.settings.camera))fail();
   if(value.pending&&(value.pending.season!==value.season||value.pending.round!==l.round||typeof value.pending.id!=='string'||!l.teams.some(t=>t.id===value.pending.opponent)))fail();
   if(value.settings.quality!==undefined&&!['low','medium','high','ultra','fluid'].includes(value.settings.quality))fail();
   if(value.settings.stadium!==undefined&&!['night','sunset','day'].includes(value.settings.stadium))fail();
+  if(value.settings.weather!==undefined&&!['clear','rain','fog','snow','dynamic'].includes(value.settings.weather))fail();
   const result=structuredClone(value);result.settings.quality??='high';result.settings.stadium??='night';
+  if(value.settings.keys)result.settings.keys=keyLayout(value.settings);
+  if(value.settings.touchSize!==undefined&&!['compact','standard','large'].includes(value.settings.touchSize))result.settings.touchSize='standard';
   result.watchlist=watched.filter(id=>!value.roster.includes(id));
   return result;
 }

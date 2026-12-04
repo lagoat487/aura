@@ -29,8 +29,7 @@
     club.discardUndo={card:clone(removed.player),duplicate,slot:removed.slot};
     return {player:removed.player};
   });}
-  function undo(storage,session){return change(storage,session,club=>{
-    const entry=club.discardUndo;if(!entry)return {error:'No hay una carta borrada para recuperar.'};
+  function putBack(club,entry){
     const player=clone(entry.card),duplicate=entry.duplicate||club.owned.some(p=>p.id===player.id);
     if(duplicate){if(club.duplicates.length>=8000)return {error:'Libera espacio entre tus repetidos.'};player.duplicate=true;player.uid='duplicate:'+(++club.serial);club.duplicates.push(player);}
     else{
@@ -38,7 +37,13 @@
       delete player.uid;delete player.duplicate;club.owned.push(player);
       if(entry.slot>=0&&club.xi[entry.slot]===null&&!club.xi.some(id=>{const p=club.owned.find(p=>p.id===id);return p&&(p.originalId||p.id)===(player.originalId||player.id);}))club.xi[entry.slot]=player.id;
     }
-    club.discardUndo=null;return {player,duplicate};
+    return {player,duplicate};
+  }
+  function undo(storage,session){return change(storage,session,club=>{
+    const entry=club.discardUndo;if(!entry)return {error:'No hay una carta borrada para recuperar.'};
+    const result=putBack(club,entry);
+    if(!result.error)club.discardUndo=null;
+    return result;
   });}
-  return {discard,undo,remove};
+  return {discard,undo,remove,putBack};
 });

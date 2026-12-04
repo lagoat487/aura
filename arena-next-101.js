@@ -61,8 +61,21 @@
   const map=texture(ribbonCanvas),led=material(0xffffff,{map,emissive:0xabc9ef,emissiveMap:map,emissiveIntensity:.48,side:T.DoubleSide});
   const rp=[],uv=[];for(let i=0;i<96;i++){const a=i/96*Math.PI*2,b=(i+1)/96*Math.PI*2,p=point(a,70.4,47.6,6.5),q=point(b,70.4,47.6,6.5),r=[...q],s=[...p];r[1]+=.9;s[1]+=.9;rp.push(...p,...q,...r,...p,...r,...s);const u=i/96*14,v=(i+1)/96*14;uv.push(u,0,v,0,v,1,u,0,v,1,u,1);}
   map.wrapS=T.RepeatWrapping;const rg=geometry('arena-next-ribbon',()=>{const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(rp,3));g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.computeVertexNormals();return g;});mesh(rg,led).name='arena-next-ribbon';
-  let previous=-1000;
-  return {roofY:data.roofY,roofZ:data.roofZ,update(now){if(now-previous<(fluid?500:250))return;previous=now;map.offset.x=now*.000005;if(fluid)return;for(let i=0;i<Math.min(180,places.length);i++)fan(i,Math.sin(now*.003+i)*.035);bodies.instanceMatrix.needsUpdate=true;heads.instanceMatrix.needsUpdate=true;}};
+  let previous=-1000,previousGoals=0,cheerUntil=0,cursor=0;
+  return {roofY:data.roofY,roofZ:data.roofZ,update(now,score){
+   if(now-previous<(fluid?500:180))return;
+   previous=now;map.offset.x=now*.000005;
+   const goals=(score?.[0]??0)+(score?.[1]??0);
+   if(goals>previousGoals)cheerUntil=now+4500;
+   previousGoals=goals;
+   const count=Math.min(fluid?48:240,places.length),cheering=now<cheerUntil;
+   for(let n=0;n<count;n++){
+    const i=(cursor+n*19)%places.length;
+    fan(i,Math.sin(now*.004+i*.37)*(cheering?.17:.027));
+   }
+   cursor=(cursor+203)%places.length;
+   bodies.instanceMatrix.needsUpdate=true;heads.instanceMatrix.needsUpdate=true;
+  }};
  }
  function softwareStadium(elements,seats,banks,quality){
   const add=(vertices,color)=>elements.push({vertices,color,center:vertices.reduce((a,p)=>a.map((n,i)=>n+p[i]/vertices.length),[0,0,0])});

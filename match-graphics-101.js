@@ -30,6 +30,7 @@ const AuraGraphics=(()=>{
     const F=typeof AuraFaces!=='undefined'?AuraFaces:null,FM=typeof AuraFaceMasks!=='undefined'?AuraFaceMasks:null;
     const low=quality==='low',ultra=quality==='ultra',fluid=quality==='fluid',high=ultra||quality==='high';
     const shadows=!low&&!fluid,scaleModels=fluid&&!preview;
+    const weatherEngine=globalThis.AuraMatchWeather;
     const raining=options.weather==='rain',day=options.stadium==='day',sunset=options.stadium==='sunset';
     const profile={pixel:ultra?2:high?1.75:low?1:1.5,texture:ultra?4096:low?1024:2048,rows:ultra?16:high?13:low?5:9,columns:ultra?172:high?150:low?76:124};
     let renderer;
@@ -43,7 +44,7 @@ const AuraGraphics=(()=>{
     renderer.setPixelRatio(basePixelRatio);renderer.outputColorSpace=T.SRGBColorSpace;
     renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=lighting?.exposure??(day?1.08:sunset?1.14:1.22);
     renderer.shadowMap.enabled=shadows;renderer.shadowMap.type=T.PCFSoftShadowMap;
-    renderer.domElement.setAttribute('aria-label','AURA 10.4: estadio y partido en 3D');
+    renderer.domElement.setAttribute('aria-label','AURA 11.0 · Estadio y partido en 3D');
     container.appendChild(renderer.domElement);
     const scene=new T.Scene(),camera=new T.PerspectiveCamera(44,1,.1,440),cameraTarget=new T.Vector3();
     const view=new T.Matrix4(),frustum=new T.Frustum(),actorBounds=new T.Sphere(new T.Vector3(),2.65);
@@ -129,6 +130,28 @@ const AuraGraphics=(()=>{
     const fibreMap=texture(fibres,false);fibreMap.wrapS=fibreMap.wrapT=T.RepeatWrapping;fibreMap.repeat.set(75,49);
     const pitch=mesh(geometry('pitch',()=>new T.PlaneGeometry(105,68)),material(0xffffff,{map:turfMap,bumpMap:low||fluid?null:fibreMap,bumpScale:raining?.026:.052,roughness:raining?.58:.96}),0,.015,0);
     pitch.rotation.x=-Math.PI/2;pitch.receiveShadow=true;
+    const wearCanvas=!preview&&!low?canvas(256,160):null,wearCtx=wearCanvas?.getContext('2d');
+    const wearMap=wearCanvas?texture(wearCanvas):null;
+    if(wearMap){
+      const layer=mesh(geometry('pitch-wear',()=>new T.PlaneGeometry(105,68)),
+        basic({map:wearMap,transparent:true,depthWrite:false,opacity:.73}),0,.022,0);
+      layer.rotation.x=-Math.PI/2;
+    }
+    let sampledWear=-Infinity;
+    function updateWear(game){
+      if(!wearCtx||!game?.players||game.phase!=='playing'||game.elapsed-sampledWear<.8)return;
+      sampledWear=game.elapsed;
+      const stamps=fluid?7:12;
+      for(let offset=0;offset<stamps;offset++){
+        const i=(Math.floor(sampledWear*19)+offset*5)%game.players.length,p=game.players[i];
+        if(p.sentOff||Math.hypot(p.vx,p.vz)<3.2)continue;
+        const x=(p.x/105+.5)*256,y=(p.z/68+.5)*160;
+        const soft=wearCtx.createRadialGradient(x,y,0,x,y,2.1);
+        soft.addColorStop(0,'rgba(134,112,58,.17)');soft.addColorStop(1,'rgba(134,112,58,0)');
+        wearCtx.fillStyle=soft;wearCtx.fillRect(x-3,y-3,6,6);
+      }
+      wearMap.needsUpdate=true;
+    }
     if(N&&!low){
       const normalCanvas=canvas(512,512),nc=normalCanvas.getContext('2d');nc.fillStyle='#8080ff';nc.fillRect(0,0,512,512);
       const normalMap=texture(normalCanvas,false);normalMap.wrapS=normalMap.wrapT=T.RepeatWrapping;normalMap.repeat.set(75,49);
@@ -524,10 +547,53 @@ const AuraGraphics=(()=>{
     function indicator(color){const ring=mesh(geometry('selection-ring',()=>new T.RingGeometry(.59,.65,48)),basic({color,side:T.DoubleSide,transparent:true,opacity:.9}));ring.rotation.x=-Math.PI/2;
       const marker=mesh(geometry('selection-marker',()=>new T.ConeGeometry(.16,.27,3)),basic({color}));marker.rotation.z=Math.PI;return {ring,marker};}
     const selection=indicator(0x45e5e5),awaySelection=indicator(0xad9aff);
-    const rainCount=!preview&&raining?(fluid?150:low?100:ultra?650:350):0,rainCoords=new Float32Array(rainCount*6);let rainGeometry=null;
-    if(rainCount){rainGeometry=new T.BufferGeometry();geometries.add(rainGeometry);rainGeometry.setAttribute('position',new T.BufferAttribute(rainCoords,3));const rm=new T.LineBasicMaterial({color:0xd5e3ef,transparent:true,opacity:.3,depthWrite:false,fog:false});materials.add(rm);const rain=new T.LineSegments(rainGeometry,rm);rain.frustumCulled=false;scene.add(rain);}
-    let lastRain=-Infinity;
-    function updateRain(now){if(!rainGeometry||(fluid&&now-lastRain<1000/30))return;lastRain=now;const t=now*.001;for(let i=0;i<rainCount;i++){const u=(i*97.73)%109-54.5,z=(i*43.37)%68-34,y=((i*1.37-t*(12+i%6))%25+25)%25,at=i*6;rainCoords.set([u,y,z,u-.22,y+.85,z-.12],at);}rainGeometry.attributes.position.needsUpdate=true;}
+    const weatherCount=!preview&&['rain','snow','dynamic'].includes(options.weather)?(fluid?150:low?85:ultra?520:260):0;
+    function particles(count,snow){
+      if(!count)return null;
+      const coords=new Float32Array(count*(snow?3:6)),geometry=new T.BufferGeometry();
+      geometries.add(geometry);
+      geometry.setAttribute('position',new T.BufferAttribute(coords,3));
+      const mat=snow?new T.PointsMaterial({color:0xf0f7ff,size:.16,transparent:true,opacity:.9,depthWrite:false}):
+        new T.LineBasicMaterial({color:0xd5e3ef,transparent:true,opacity:.3,depthWrite:false});
+      materials.add(mat);
+      const object=snow?new T.Points(geometry,mat):new T.LineSegments(geometry,mat);
+      object.visible=false;object.frustumCulled=false;scene.add(object);
+      return {object,coords,geometry};
+    }
+    const rain=particles(['rain','dynamic'].includes(options.weather)?weatherCount:0,false);
+    const snow=particles(['snow','dynamic'].includes(options.weather)?weatherCount:0,true);
+    const baselineSky=scene.background.clone(),baselineLight=sun.intensity;
+    let lastWeather=null,lastPrecipitation=-Infinity;
+    function updateWeather(game,cam,now){
+      const mode=game?.weather??options.weather,weather=weatherEngine?.at(mode,game?.elapsed,game?.seconds,game?.seed)??(raining?'rain':'clear');
+      const surface=weatherEngine?.conditions[weather],distance=Math.hypot(...cameraState.position);
+      if(weather!==lastWeather){
+        if(surface){
+          if(surface.sky!==undefined)scene.background.setHex(surface.sky);else scene.background.copy(baselineSky);
+          scene.fog.color.copy(scene.background);
+          pitch.material.roughness=surface.roughness;
+        }
+        if(rain)rain.object.visible=weather==='rain';
+        if(snow)snow.object.visible=weather==='snow';
+        lastWeather=weather;
+      }
+      const progress=Math.min(1,(game?.elapsed??0)/Math.max(1,game?.seconds??1));
+      sun.intensity=baselineLight*(surface?.light??1)*(sunset?1-.27*progress:1);
+      scene.fog.near=cam==='tactical'?distance+20:surface?.visibility[0]??155;
+      scene.fog.far=cam==='tactical'?distance+160:surface?.visibility[1]??350;
+      const active=weather==='rain'?rain:weather==='snow'?snow:null;
+      if(!active||(fluid&&now-lastPrecipitation<1000/30))return;
+      lastPrecipitation=now;
+      const t=now*.001,isSnow=weather==='snow';
+      for(let i=0;i<weatherCount;i++){
+        const x=(i*97.73)%109-54.5,z=(i*43.37)%68-34;
+        const speed=isSnow?1.5+i%6*.1:12+i%6;
+        const y=((i*1.37-t*speed)%25+25)%25;
+        if(isSnow)active.coords.set([x+Math.sin(t+i)*.85,y,z],i*3);
+        else active.coords.set([x,y,z,x-.22,y+.85,z-.12],i*6);
+      }
+      active.geometry.attributes.position.needsUpdate=true;
+    }
     let lastTime=null,lastCamera=options.camera||'broadcast',cameraState=null,adaptiveRatio=basePixelRatio,slowFrames=0,fastFrames=0,lastVisualTime=null;
     let pixelCap=basePixelRatio;
     const balance=fluid&&typeof AuraFrameBudget!=='undefined'?AuraFrameBudget.adaptiveResolution():null;
@@ -614,8 +680,8 @@ const AuraGraphics=(()=>{
         for(const [indicator,index,enabled] of [[selection,game.controlled,true],[awaySelection,game.awayControlled,game.localTwoPlayer]]){
           const p=game.players[index];indicator.ring.visible=indicator.marker.visible=!!enabled&&!!p&&!p.sentOff;if(p){indicator.ring.position.set(p.x,.052,p.z);indicator.marker.position.set(p.x,2.26,p.z);}}
       }else {actorShadows.count=0;selection.ring.visible=selection.marker.visible=awaySelection.ring.visible=awaySelection.marker.visible=false;}
-      if(scene.fog){const distance=Math.hypot(...cameraState.position);scene.fog.near=cam==='tactical'?distance+20:(raining?90:155);scene.fog.far=cam==='tactical'?distance+160:(raining?240:350);}
-      updateFlags(game?.visualTime??now*.001);cheerCrowd(N?(game?.visualTime??now*.001)*1000:now,game?.score);updateScreen(game);updateGoalNets(game);updateRain(now);updateGrass(game,cam);if(cinema)cinema.render();else renderer.render(scene,camera);
+      updateWeather(game,cam,now);updateWear(game);
+      updateFlags(game?.visualTime??now*.001);cheerCrowd(N?(game?.visualTime??now*.001)*1000:now,game?.score);updateScreen(game);updateGoalNets(game);updateGrass(game,cam);if(cinema)cinema.render();else renderer.render(scene,camera);
     }
     function project(p){const v=labelPosition.set(p.x,2.2,p.z).project(camera);return {x:(v.x*.5+.5)*container.clientWidth,y:(-.5*v.y+.5)*container.clientHeight,visible:v.z>-1&&v.z<1&&Math.abs(v.x)<1&&Math.abs(v.y)<1};}
     function dispose(){if(disposed)return;disposed=true;cinema?.dispose();faceLibrary?.dispose();maskLibrary?.dispose();observer?.disconnect();skeletons.forEach(s=>s.dispose());geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());

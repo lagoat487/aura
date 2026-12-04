@@ -55,18 +55,33 @@ function save(){
   if(label)label.textContent=careerSaveStatus;
   return result.ok;
 }
-function load(){
-  const opened=AuraCareerSave.load(careerStorage(),game=>{
+function validCareer(game){
     if(game.version===1)return game.round<=LEGACY_ROUNDS&&legacyClubs.some(c=>c.id===game.club);
     if(game.worldSnapshot)World.registerSnapshot(game.worldSnapshot,clubs,Competitions.definitions);
     const league=game.competition;
     return clubs.some(c=>c.id===game.club)&&league?.clubIds?.includes(game.club)&&
       league.season===game.season&&Competitions.validateSeason(league)&&
       Competitions.playedRounds(league)===game.round;
-  });
+}
+function load(){
+  const opened=AuraCareerSave.load(careerStorage(),validCareer);
   careerRevision=opened.revision;careerSaveStatus=opened.status;
   return opened.game;
 }
+const auraCareerCloud={
+  export(){return AuraCareerSave.load(careerStorage(),validCareer).revision?.valid?careerStorage().getItem(AuraCareerSave.KEY):null;},
+  import(raw){
+    if(typeof AuraArena!=='undefined'&&AuraArena.isRunning())throw Error('Termina el partido antes de restaurar.');
+    const next=AuraCareerSave.decode(raw,validCareer);
+    if(!next)throw Error('La copia de carrera no es válida.');
+    const prior=state;state=next;
+    if(!save()){state=prior;throw Error(careerSaveStatus);}
+    AuraSquad.ensure(next);AuraProgression.initialize(next);
+    calendarRound=null;
+    AuraCareerUI.reset();AuraProgressionUI.reset();
+    render();
+  },
+};
 function beginCareer(build, destination="career"){
   const start=()=>{
     try{
@@ -175,6 +190,7 @@ function playMatch(suppliedScore=null,matchDetails=null) {
   AuraProgression.afterMatch(state);
   AuraNegotiations.tick(state,clubs);
   AuraTour.afterRound(state,AuraSquad);
+  if(globalThis.AuraCareerOffice)state.news.unshift(...AuraCareerOffice.after(state,officeOptions(),matchDetails?.participants?.[0]));
   save(); render();
   openModal("FINAL DEL PARTIDO",'<div class="score"><div class="eyebrow">'+competitionName()+' · JORNADA '+state.round+
     '</div><h2 style="font-size:62px;margin:20px 0">'+score.home+' — '+score.away+'</h2><h3>'+getClub(fixture.home).name+
@@ -184,6 +200,7 @@ function playMatch(suppliedScore=null,matchDetails=null) {
 }
 function rank(){return seasonTable().findIndex(c=>c.id===state.club)+1}
 const nav=[["modes","Modos"],["dream","DREAM"],["home","Inicio"],["career","Carrera"],["squad","Plantilla"],["market","Mercado"],["calendar","Calendario"],["academy","Desarrollo"],["table","Clasificación"],["champions","Champions"],["tour","Premios"],["pro","Mi jugador"]];
+if(globalThis.AuraCareerOffice)nav.splice(4,0,['office','Directiva']);
 function notify(msg){let el=$("toast");el.textContent=msg;el.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.classList.remove("show"),3500)}
 let modalReturnFocus=null;
 function openModal(title,body){if($("modal").hidden)modalReturnFocus=document.activeElement;$("modal").hidden=false;$("modal").innerHTML='<section class="modal" role="dialog" aria-modal="true" aria-label="'+title+'"><div class="row spread"><h2>'+title+'</h2><button class="btn small" id="closemodal" aria-label="Cerrar ventana">✕</button></div>'+body+'</section>';$("closemodal").onclick=closeModal;$("closemodal").focus?.()}
@@ -198,6 +215,17 @@ function portrait(player){if(typeof AuraTourUI!=="undefined")return AuraTourUI.f
 function rosterHtml(players,actions=true){return '<div class="table-wrap"><table class="table"><thead><tr><th>Jugador</th><th>POS</th><th>Edad</th><th>GRL</th><th>POT</th><th>Valor</th>'+(actions?'<th>Acción</th>':'')+'</tr></thead><tbody>'+players.map(p=>'<tr><td><div class="face-name">'+portrait(p)+'<span>'+safeText(p.name)+'</span></div></td><td>'+safeText(p.pos)+'</td><td>'+p.age+'</td><td class="accent"><b>'+p.overall+'</b></td><td>'+p.potential+'</td><td>'+money(p.value)+'</td>'+(actions?'<td><button class="btn small" data-sell="'+safeText(p.id)+'">Vender</button></td>':'')+'</tr>').join("")+'</tbody></table></div>'}
 function renderWelcome(resume){return AuraEvolution.welcome(resume)}
 function renderDashboard(){return AuraEvolution.dashboard()}
+function officeOptions(){return {rounds:totalRounds(),rating:myClub().rating,starters:AuraSquad.players(state).map(player=>player.id)};}
+function renderOffice(){
+  const office=AuraCareerOffice.office(state,officeOptions());
+  const done=office.pressRound===state.round||state.round>=totalRounds();
+  const choices=Object.entries(AuraCareerOffice.choices).map(([id,choice])=>
+    '<button class="btn" data-career-press="'+id+'" '+(done?'disabled':'')+'>'+safeText(choice.label)+'</button>').join('');
+  return heading('Directiva y prensa','Gestión de tu club durante la temporada.')+
+    '<section class="aura-upgrade-panel"><h2>Objetivo de temporada</h2><p>'+state.wins+' de '+office.target+' victorias · Premio '+money(office.bonus)+'</p><progress max="'+office.target+'" value="'+Math.min(state.wins,office.target)+'"></progress>'+(office.claimed?'<p>Premio ingresado al presupuesto.</p>':'')+'</section>'+
+    '<section class="aura-upgrade-panel"><h2>Rueda de prensa</h2><p>'+ (done?'Ya respondiste en esta jornada.':'La prensa pregunta cómo prepararás al equipo para el próximo partido.')+'</p><div class="row">'+choices+'</div></section>'+
+    '<section class="aura-upgrade-panel"><h2>Vestuario</h2>'+(office.requests.length?'<ul>'+office.requests.map(item=>'<li>'+safeText(item.name)+' quiere más minutos.</li>').join('')+'</ul>':'<p>El vestuario sigue sin solicitudes de minutos.</p>')+'</section>';
+}
 // Legacy save IDs are "<originClub>-<index>". Never replace signed players from other clubs.
 function isGeneratedOriginal(player,clubId){
  const id=String(player?.id||"");
@@ -333,7 +361,7 @@ function render(){
  $("header-profile").innerHTML=state?'<strong>'+safeText(myClub().name)+'</strong>Jornada '+state.round+' · '+money(state.budget):'';
  const saveLabel=careerSaveStatus?'<span id="career-save-status" role="status">'+safeText(careerSaveStatus)+'</span>':'';
  const resume=state?'<div class="resume-career"><div><strong>'+safeText(myClub().name)+'</strong> · Temporada '+state.season+' · Jornada '+state.round+' '+saveLabel+'</div><button class="btn small" data-nav="'+(state.playerCareer?'pro':'career')+'">Continuar carrera</button></div>':saveLabel?'<p class="save-info">'+saveLabel+'</p>':'';
- $("app").innerHTML=inLobby?renderWelcome(resume):saveLabel+({home:renderDashboard,career:renderDashboard,squad:renderSquad,market:renderMarket,calendar:renderCalendar,academy:renderAcademy,table:renderTable,champions:AuraContinental.render,tour:AuraTourUI.careerHub,pro:AuraTourUI.playerHub}[active]||renderDashboard)();
+ $("app").innerHTML=inLobby?renderWelcome(resume):saveLabel+({home:renderDashboard,career:renderDashboard,squad:renderSquad,market:renderMarket,calendar:renderCalendar,academy:renderAcademy,table:renderTable,champions:AuraContinental.render,tour:AuraTourUI.careerHub,pro:AuraTourUI.playerHub,office:renderOffice}[active]||renderDashboard)();
  AuraEvolution.afterRender();AuraTourUI.afterRender();
 }
 document.addEventListener("click",e=>{
@@ -344,6 +372,11 @@ document.addEventListener("click",e=>{
   if(AuraEvolution.handleClick(t))return;
   if(state&&AuraProgressionUI.handleClick(t))return;
   if(state&&AuraCareerUI.handleClick(t))return;
+  if(state&&t.dataset.careerPress&&globalThis.AuraCareerOffice){
+    const message=AuraCareerOffice.press(state,officeOptions(),t.dataset.careerPress);
+    if(message){state.news.unshift(message);save();render();notify(message);}
+    return;
+  }
   if(t.dataset.nav==="dream"){AuraDream.open();return;}
   if(t.dataset.nav==="modes"){goToModes();return;}
   if(t.dataset.nav){

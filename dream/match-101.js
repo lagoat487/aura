@@ -1,6 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
-import { FootballSimulation, FIELD, canEnterSlot } from './football.js?v=27-fluido-seguimiento';
-import { VisionFrame } from './vision-adapter.js?v=27-seguimiento';
+import { FootballSimulation, FIELD, canEnterSlot } from './football.js?v=27-revolution11-seguimiento';
+import { VisionFrame } from './vision-adapter.js?v=27-revolution11';
+import {keyLayout} from './career.js?v=27-11';
 
 const $=q=>document.querySelector(q),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const escapeText=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -12,7 +13,8 @@ export class SoccerMatch {
     this.simulationDebt=0;this.lastHud=0;
     const roster=state.lineup.map(id=>byId.get(id));
     this.bench=(state.bench??[]).map(id=>byId.get(id)).filter(Boolean);
-    this.sim=new FootballSimulation({roster,formation:state.formation,opponentRating:opponent.rating,duration:state.settings.duration,difficulty:state.settings.difficulty,seed:state.seed+state.played*103,onEvent:e=>this.event(e),scenario});
+    this.commentary=globalThis.AuraMatchCommentary?.create([state.clubName,opponent.name]);
+    this.sim=new FootballSimulation({roster,formation:state.formation,opponentRating:opponent.rating,duration:state.settings.duration,difficulty:state.settings.difficulty,seed:state.seed+state.played*103,onEvent:e=>this.event(e),scenario,weather:state.settings.weather});
   }
   start(){
     $('#home-short').textContent=this.home?'DREAM':this.opponent.name.split(' ').filter(x=>x.length>2)[0]?.slice(0,7).toUpperCase()||'RIVAL';
@@ -21,13 +23,14 @@ export class SoccerMatch {
     $('#match-score').innerHTML=this.home?ours+' <i>:</i> '+theirs:theirs+' <i>:</i> '+ours;
     $('#match-clock').textContent=String(Math.floor(this.sim.virtualMinute)).padStart(2,'0')+':00';$('#match-overlay').hidden=true;
     this.createScene();this.bindControls();this.resize();this.lastTime=performance.now();this.frame=requestAnimationFrame(t=>this.loop(t));
+    this.commentary?.play({type:'start'});
     this.showEvent(this.scenario?.name||'¡A JUGAR!',this.scenario?.brief||'',1800);
   }
   listen(target,type,fn,options){target.addEventListener(type,fn,options);this.listeners.push(()=>target.removeEventListener(type,fn,options));}
   createScene(){
     if(typeof AuraGraphics!=='undefined'){
       const container=$('#match-canvas'),settings=this.state.settings;
-      const options={home:{id:'dream',name:this.state.clubName,colors:this.state.matchColors??['#baff57','#173a30','#f3f8e9']},away:{id:'dream-rival',name:this.opponent.name,colors:['#e89e6c','#502a23','#ffecdf']},quality:settings.quality||'high',stadium:settings.stadium||'night',weather:'clear',camera:settings.camera};
+      const options={home:{id:'dream',name:this.state.clubName,colors:this.state.matchColors??['#baff57','#173a30','#f3f8e9']},away:{id:'dream-rival',name:this.opponent.name,colors:['#e89e6c','#502a23','#ffecdf']},quality:settings.quality||'high',stadium:settings.stadium||'night',weather:settings.weather??'clear',camera:settings.camera};
       container.replaceChildren();
       options.onStatus=status=>{$('#match-quality').textContent=status.mode==='compatible'?'VISTA COMPATIBLE':status.recovered?'3D · EFECTOS SIMPLIFICADOS':'3D ACELERADO ACTIVO';};
       if(typeof AuraMatchRenderer!=='undefined')this.shared=AuraMatchRenderer.create(container,options);
@@ -132,7 +135,16 @@ export class SoccerMatch {
   ballTexture(){const c=document.createElement('canvas');c.width=512;c.height=256;const x=c.getContext('2d');x.fillStyle='#f3f5ef';x.fillRect(0,0,512,256);for(let r=0;r<4;r++)for(let col=0;col<8;col++){const px=col*72+(r%2)*35,py=r*78;x.beginPath();for(let k=0;k<5;k++){const angle=k/5*Math.PI*2;x.lineTo(px+20*Math.cos(angle),py+20*Math.sin(angle));}x.closePath();x.fillStyle='#162a2c';x.fill();x.strokeStyle='#a4aaa5';x.stroke();}return new THREE.CanvasTexture(c);}
   resize(){if(this.shared){this.shared.resize();return;}const width=window.innerWidth,height=window.innerHeight;this.camera.aspect=width/height;this.camera.updateProjectionMatrix();if(this.software)this.software.resize(width,height);else this.renderer.setSize(width,height);}
   bindControls(){
-    const block=['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','KeyE','KeyQ','KeyJ','KeyK','KeyL','KeyV','ShiftLeft','ShiftRight'];
+    const layout=keyLayout(this.state.settings);
+    const block=[...Object.values(layout),'Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyW','KeyA','KeyS','KeyD','ShiftLeft','ShiftRight'];
+    const actions={
+      [layout.shoot]:()=>this.sim.shoot(),
+      [layout.pass]:(x,z)=>this.sim.pass(x,z),
+      [layout.loft]:(x,z)=>this.sim.loft(x,z),
+      [layout.tackle]:()=>this.sim.tackle(),
+      [layout.change]:()=>this.sim.switchPlayer(),
+    };
+    if(!this.state.settings.keys){actions.KeyK=actions[layout.shoot];actions.KeyJ=actions[layout.pass];block.push('KeyK','KeyJ');}
     this.listen(window,'keydown',e=>{
       if(e.metaKey||e.ctrlKey||e.altKey)return;
       if(this.sim.paused&&e.target.closest?.('button,select')&&e.code!=='Escape')return;
@@ -142,11 +154,7 @@ export class SoccerMatch {
       if(e.code==='Escape'){this.sim.paused?this.resume():this.pause();return;}
       if(this.sim.paused||this.sim.finished)return;
       const {x,z}=this.aim||this.input;
-      if(e.code==='Space'||e.code==='KeyK')this.sim.shoot();
-      if(e.code==='KeyE'||e.code==='KeyJ')this.sim.pass(x,z);
-      if(e.code==='KeyL')this.sim.loft(x,z);
-      if(e.code==='KeyV')this.sim.tackle();
-      if(e.code==='KeyQ')this.sim.switchPlayer();
+      actions[e.code]?.(x,z);
     });
     this.listen(window,'keyup',e=>{this.keys.delete(e.code);});
     this.listen(window,'resize',()=>this.resize());
@@ -171,6 +179,7 @@ export class SoccerMatch {
   showEvent(title,subtitle='',duration=2400){clearTimeout(this.toastTimer);$('#match-event').innerHTML=`${escapeText(title)}${subtitle?`<small>${escapeText(subtitle)}</small>`:''}`;$('#match-event').style.opacity='1';this.toastTimer=setTimeout(()=>$('#match-event').style.opacity='0',duration);}
   event(e){
     this.visionFrame?.event(e,this.sim);
+    this.commentary?.play(e);
     if(e.type==='goal'){this.showEvent(e.team===0?'¡GOOOOOL!':'GOL DEL RIVAL',`${this.state.clubName} ${this.sim.score[0]} – ${this.sim.score[1]} ${this.opponent.name}`,2900);}
     else if(e.type==='halftime')this.showEvent('SEGUNDA PARTE','Cambiamos de campo. Ahora atacas hacia la izquierda.',2800);
     else if(e.type==='throw-in')this.showEvent('SAQUE DE BANDA',e.team===0?'Balón para tu club.':'Balón para el rival.',1200);
@@ -300,13 +309,13 @@ export class SoccerMatch {
   finish(mode='3d'){
     if(this.didFinish)return;this.didFinish=true;
     let record;
-    try{record=this.onFinish({id:this.state.pending.id,homeGoals:this.home?this.sim.score[0]:this.sim.score[1],awayGoals:this.home?this.sim.score[1]:this.sim.score[0],mode,shots:this.sim.shots,scorers:this.sim.scorers,participants:this.sim.participants});}
+    try{record=this.onFinish({id:this.state.pending.id,homeGoals:this.home?this.sim.score[0]:this.sim.score[1],awayGoals:this.home?this.sim.score[1]:this.sim.score[0],mode,shots:this.sim.shots,scorers:this.sim.scorers,assists:this.sim.assists,participants:this.sim.participants});}
     catch(e){this.didFinish=false;this.sim.paused=true;$('#match-overlay').hidden=false;$('#match-overlay').innerHTML=`<div class="match-modal"><h2>NO PUDIMOS GUARDAR EL RESULTADO</h2><p>${escapeText(e.message)}</p><button class="btn primary" data-match="exit">VOLVER AL MENÚ</button></div>`;return;}
     clearTimeout(this.toastTimer);$('#match-event').style.opacity='0';$('#match-overlay').hidden=false;
     const title=record.ourGoals>record.theirGoals?'¡VICTORIA!':record.ourGoals===record.theirGoals?'EMPATE':'VOLVEREMOS MÁS FUERTES';
     $('#match-overlay').innerHTML=`<div class="match-modal"><span class="eyebrow">${mode==='abandoned'?'PARTIDO ABANDONADO':'FINAL DEL PARTIDO'} · ${escapeText(record.name??("Jornada "+record.round))}</span><h2>${title}</h2><div class="result-score">${record.ourGoals}–${record.theirGoals}</div><p>${escapeText(this.state.clubName)} vs ${escapeText(this.opponent.name)}</p><div class="match-detail-stat"><span>Disparos</span><strong>${this.sim.shots[0]} – ${this.sim.shots[1]}</strong></div><p class="reward-line"><span class="coin">A</span> +${record.reward.toLocaleString('es-EC')} monedas</p><button class="btn primary" data-match="market">Ver mercado</button><button class="btn secondary" data-match="exit">VOLVER AL CLUB</button></div>`;
   }
-  destroy(){this.shared?.dispose();this.disposed=true;cancelAnimationFrame(this.frame);clearTimeout(this.toastTimer);this.listeners.forEach(off=>off());const textures=new Set(),geometries=new Set(),materials=new Set();this.scene?.traverse(obj=>{if(obj.geometry)geometries.add(obj.geometry);for(const mat of Array.isArray(obj.material)?obj.material:obj.material?[obj.material]:[]){materials.add(mat);for(const v of Object.values(mat))if(v?.isTexture)textures.add(v);}});textures.forEach(t=>t.dispose());geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());this.renderer?.dispose();$('#match-canvas').replaceChildren();$('#match-overlay').hidden=true;$('#match-event').innerHTML='';$('#joystick-knob').style.transform='';}
+  destroy(){this.commentary?.stop();this.shared?.dispose();this.disposed=true;cancelAnimationFrame(this.frame);clearTimeout(this.toastTimer);this.listeners.forEach(off=>off());const textures=new Set(),geometries=new Set(),materials=new Set();this.scene?.traverse(obj=>{if(obj.geometry)geometries.add(obj.geometry);for(const mat of Array.isArray(obj.material)?obj.material:obj.material?[obj.material]:[]){materials.add(mat);for(const v of Object.values(mat))if(v?.isTexture)textures.add(v);}});textures.forEach(t=>t.dispose());geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());this.renderer?.dispose();$('#match-canvas').replaceChildren();$('#match-overlay').hidden=true;$('#match-event').innerHTML='';$('#joystick-knob').style.transform='';}
 }
 
 // Projects the same world coordinates and simulation when WebGL is unavailable.

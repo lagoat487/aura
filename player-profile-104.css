@@ -41,3 +41,12 @@
 .aura-profile-gate [role="status"]:empty { display: none; }
 .aura-profile-gate :is(input, button):focus-visible { outline: 2px solid #1669b7; outline-offset: 2px; }
 .aura-profile-name { color: #365c81; font-weight: 700; overflow: hidden; text-overflow: ellipsis; }
+.aura-profile-gate [data-profile-toggle], .aura-cloud-dialog [data-cloud-close] {
+  margin-top: 8px;
+  background: #e3effa;
+  color: #1c4a76;
+}
+.aura-cloud-dialog details, .aura-cloud-dialog select { display: block; margin: 10px 0; }
+.aura-cloud-dialog select { width: 100%; color: #15324e; background: #fff; }
+.aura-cloud-dialog summary { cursor: pointer; font-weight: 700; }
+.aura-cloud-dialog button + button { margin-top: 6px; }

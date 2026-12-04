@@ -18,6 +18,7 @@
     championsTriple86:{name:"Triple Champions 86+",cost:70000,count:3,min:86,max:92,guaranteed:86,championsChance:.08}
   });
   const challenges={silver:{name:"De plata a oro",count:3,min:65,max:74,score:900,reward:"gold"},gold:{name:"Mejora 82+",count:3,min:75,max:83,score:1900,reward:"premium"},elite:{name:"Desafío élite 82+",count:4,min:82,max:90,score:4400,reward:"premium"}};
+  challenges.revolution={name:"Conexiones internacionales",count:5,min:72,max:92,score:2800,reward:"premium",leagues:2,nations:3};
   challenges.ecuador={name:"🇪🇨 Moisés Caicedo 87",count:11,min:1,max:99,score:0,nationality:"Ecuador",reward:"ecuador-caicedo",once:true};
   const ecuadorSbc=Object.freeze({id:"ecuador-sbc",cardId:"sbc:ecuador-caicedo",name:"Moisés Caicedo",overall:87,pos:"MCD",nationality:"Ecuador",playerId:"256079"});
   // One-time player challenges share the same atomic delivery and save history.
@@ -421,7 +422,11 @@
     if(!Array.isArray(ids))return {error:"Selecciona las cartas de la entrega."};
     const available=sbcPool(u,type),cards=ids.map(id=>available.find(p=>p.uid===id));
     if(new Set(ids).size!==ids.length||cards.some(p=>!p))return {error:"Alguna carta no está disponible o es titular."};
-    const score=cards.reduce((n,p)=>n+itemScore(p),0);return {ok:cards.length===def.count&&score>=def.score,cards,score,needed:def.score,count:def.count,reward:def.reward};
+    const score=cards.reduce((n,p)=>n+itemScore(p),0);
+    const leagues=def.leagues?new Set(cards.map(league).filter(id=>id&&id!=='reference')).size:0;
+    const nations=def.nations?new Set(cards.map(p=>nationKey(p.nationality||p.country||p.nation)).filter(Boolean)).size:0;
+    const met=score>=def.score&&leagues>=(def.leagues??0)&&nations>=(def.nations??0);
+    return {ok:cards.length===def.count&&met,cards,score,needed:def.score,count:def.count,reward:def.reward};
   }
   function submitSBC(u,type,ids,pool,rng=Math.random){
     const preview=sbcPreview(u,type,ids);if(!preview.ok)return {error:preview.error||"Completa los requisitos antes de entregar las cartas."};

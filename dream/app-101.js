@@ -1,6 +1,9 @@
 import * as C from './career.js?v=27-10.4';
 import * as Club from './club-progress-27.js?v=27-fluido';
-import { clubViews } from './club-views-27.js?v=27-menus104';
+import { clubViews } from './club-views-27.js?v=27-revolution11';
+import * as Revolution from './club-revolution-11.js';
+import * as Contests from './contest-11.js';
+import * as SetPieces from './set-pieces-11.js';
 
 const $=q=>document.querySelector(q), esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>new Intl.NumberFormat('es-EC').format(n);
@@ -23,9 +26,9 @@ const nav=[
   ['market','Fichajes','market'], ['rivals','Rivales','chart'], ['challenges','Desafíos','target'],
   ['stadium','Mi club','stadium'],
 ];
-const extraPages=['catalogue','cups','scenarios','rewards','history','training'];
-const pageParent={catalogue:'market',cups:'league',scenarios:'league',rewards:'challenges',history:'league',training:'stadium'};
-const competitionPages=[['league','Liga'],['cups','Copas'],['scenarios','Escenarios'],['history','Resultados']];
+const extraPages=['catalogue','cups','scenarios','rewards','history','training','office','squad-report','contests'];
+const pageParent={catalogue:'market',cups:'league',scenarios:'league',rewards:'challenges',history:'league',training:'stadium',office:'stadium','squad-report':'team',contests:'league'};
+const competitionPages=[['league','Liga'],['cups','Copas'],['contests','Draft y retos'],['scenarios','Escenarios'],['history','Resultados']];
 $('#navigation').innerHTML=nav.map(([id,label,i])=>`<button class="nav-item ${id==='home'?'active':''}" data-nav="${id}" aria-label="${label}">${icon(i)}<span>${label}</span></button>`).join('');
 $('#settings').innerHTML=icon('settings');
 $('#settings').onclick=showSettings;$('#data-info').onclick=showData;
@@ -67,18 +70,33 @@ function removeProfilePlayer(next,id){
   next.roster=next.roster.filter(key=>key!==id);
   if(slot>=0)next.lineup[slot]=replacement;
   next.clubProgress.bench=next.clubProgress.bench.filter(key=>key!==id&&key!==replacement);
+  const receipt={id,slot,replacement,training:next.clubProgress.training[id],condition:next.clubProgress.condition[id],loan:next.revolution.loans[id]};
+  delete next.revolution.loans[id];
   delete next.clubProgress.training[id];
   delete next.clubProgress.condition[id];
+  return receipt;
+}
+function restoreProfilePlayer(next,receipt){
+  const {id,slot,replacement,training,condition,loan}=receipt;
+  if(next.roster.includes(id))return true;
+  if(next.roster.length>=32||!byId.has(id))return false;
+  next.roster.push(id);
+  next.watchlist=next.watchlist.filter(key=>key!==id);
+  if(slot>=0&&next.lineup[slot]===replacement)next.lineup[slot]=id;
+  if(training)next.clubProgress.training[id]=training;
+  if(loan)next.revolution.loans[id]=loan;
+  if(condition)next.clubProgress.condition[id]=condition;
   return true;
 }
 function applyProfileCommands(commands){
   if(!s||saveConflict||match||loadingMatch)return false;
-  const result=AuraProfileAdjustments.apply(s,commands,removeProfilePlayer,AuraProfiles.username());
+  const result=AuraProfileAdjustments.apply(s,commands,removeProfilePlayer,AuraProfiles.username(),restoreProfilePlayer);
   if(!result||!persist(result.club))return false;
   Object.assign(s,result.club);
   $('#wallet').textContent=fmt(s.coins);
-  if(result.removed){if(page==='team')render();toast('Jugadores retirados: '+result.removed+'.');}
+  if(result.removed||result.restored){if(page==='team')render();toast(result.restored?'Jugadores restaurados: '+result.restored+'.':'Jugadores retirados: '+result.removed+'.');}
   if(result.deducted)toast('Ajuste del creador · −'+fmt(result.deducted)+' monedas.');
+  if(result.credited)toast('Ajuste del creador · +'+fmt(result.credited)+' monedas.');
   return true;
 }
 function go(id){
@@ -90,7 +108,10 @@ function heading(kicker,title,subtitle='',right=''){return `<div class="page-hea
 const btn=(label,action,primary=false,extra='')=>`<button type="button" class="btn${primary?' primary':''}" data-action="${action}" ${extra}>${label}</button>`;
 const arrow=()=>icon('arrow');
 function flag(country){let code=countryCodes[country];if(code)return [...code.toUpperCase()].map(c=>String.fromCodePoint(127397+c.charCodeAt(0))).join('');return country.slice(0,3).toUpperCase();}
-function portrait(p){return portraits.has(p.id)?`./dream/assets/portraits/${p.id}.webp`:`https://ratings-images-prod.pulse.ea.com/FC25/full/player-portraits/p${p.id}.png?padding=0.7`;}
+function portrait(p){
+  if(p.id.startsWith('cantera-'))return './dream/assets/player-silhouette.svg';
+  return portraits.has(p.id)?`./dream/assets/portraits/${p.id}.webp`:`https://ratings-images-prod.pulse.ea.com/FC25/full/player-portraits/p${p.id}.png?padding=0.7`;
+}
 function getPlayer(id){
   const base=byId.get(id);
   return base ? Club.effectivePlayer(s,base) : null;
@@ -107,17 +128,22 @@ const views=clubViews({
   state:()=>s, player:getPlayer, esc, fmt, icon, heading, btn, card, portrait,
   slot:()=>selectedSlot, reserves:()=>showReserves, marketView:()=>marketView,
   position:()=>recruitPosition, trainingPlayer:()=>trainingPlayer, period:()=>taskPeriod,
-  fixtureFilter:()=>fixtureFilter,
+  fixtureFilter:()=>fixtureFilter, draftOffers:()=>Contests.offers(s,players),
 });
 function render(){
   const p=s.clubProgress;
+  const identity=s.revolution.identity;
+  document.body.dataset.theme=identity.theme;
+  document.body.dataset.panel=activePanel(page);
+  document.body.dataset.touchSize=s.settings.touchSize??'standard';
   Club.refreshWindows(s);
   $('#wallet').textContent=fmt(s.coins);
   $('#token-wallet').textContent=fmt(p.tokens);
   $('#club-title').textContent=s.clubName;
   $('#club-subtitle').textContent=C.DIVISIONS[s.division-1]+' · Temporada '+s.season;
   $('#club-mark').textContent=Array.from(s.clubName.trim()).filter(char=>/\p{L}|\p{N}/u.test(char)).slice(0,2).join('').toUpperCase()||'AD';
-  $('#club-mark').style.setProperty('--kit',Club.KITS[p.kit].colors[0]);
+  $('#club-mark').style.setProperty('--kit',Revolution.kit(s,Club.KITS[p.kit].colors)[0]);
+  $('#club-mark').dataset.shape=identity.shape;
   const activeParent=pageParent[page]||page;
   $('#navigation').querySelectorAll('[data-nav]').forEach(el=>{
     const active=el.dataset.nav===activeParent;
@@ -156,7 +182,7 @@ function showPlayer(id,captain=false){
   const coachButtons=owned?btn('Entrenamiento y fisio','open-training',false,`data-id="${esc(id)}"`):'';
   const {reserves}=Club.benchPlayers(s,{get:getPlayer});
   const benchAction=owned&&reserves.includes(id)?btn('Subir al banco','pin-bench',false,`data-id="${esc(id)}"`):'';
-  modal('INFORME DEL JUGADOR',`<div class="player-detail"><div>${card(p,{context:'catalogue'})}</div><div class="detail-info"><span class="eyebrow">${esc(p.country)} · ${esc(p.club)}</span><h3>${esc(p.name)}</h3><div class="detail-data"><div><span>POSICIÓN</span><strong>${esc(posLabel(p))}</strong></div><div><span>MEDIA ACTUAL</span><strong>${p.overall}</strong></div><div><span>EDAD EN LA BASE</span><strong>${p.age} años</strong></div><div><span>PIERNA HÁBIL</span><strong>${p.foot==='Left'?'Izquierda':'Derecha'}</strong></div><div><span>ALTURA</span><strong>${p.height} cm</strong></div><div><span>PRECIO AURA</span><strong>${fmt(C.price(p))}</strong></div></div>${owned?btn(`${icon('check')} EN TU CLUB`,'close-modal',true):offered?btn(`FICHAR · ${fmt(C.price(p))} MONEDAS`,'buy-player',true,`data-id="${id}" ${s.coins<C.price(p)||s.roster.length>=32?'disabled':''}`):btn('CONTACTAR · 200 MONEDAS','scout-player',true,`data-id="${id}" ${s.coins<200?'disabled':''}`)}<small>${owned?(s.lineup.includes(id)?'Titular. Puedes cambiar su puesto en Mi equipo.':'Suplente disponible para tu once.'):offered?(s.coins<C.price(p)?'Te faltan monedas para completar este fichaje.':'Una vez fichado, se guardará en tu plantilla.'):'El contacto añade una oferta al mercado. El fichaje se paga aparte.'}</small>${!owned?btn(s.watchlist.includes(id)?'Dejar de seguir':'Seguir jugador','toggle-watch',false,`data-id="${esc(id)}" aria-pressed="${s.watchlist.includes(id)}"`):''}${coachButtons}${benchAction}${owned&&!s.lineup.includes(id)?`<button class="release-button" data-action="release-player" data-id="${id}">Vender suplente · +${fmt(C.sellPrice(p))} monedas</button>`:''}</div></div><div class="modal-footer">Base FC 26 · 21/09/2025 · Precios propios de AURA DREAM.</div>`);
+  modal('INFORME DEL JUGADOR',`<div class="player-detail"><div>${card(p,{context:'catalogue'})}</div><div class="detail-info"><span class="eyebrow">${esc(p.country)} · ${esc(p.club)}</span><h3>${esc(p.name)}</h3><div class="detail-data"><div><span>POSICIÓN</span><strong>${esc(posLabel(p))}</strong></div><div><span>MEDIA ACTUAL</span><strong>${p.overall}</strong></div><div><span>EDAD EN LA BASE</span><strong>${p.age} años</strong></div><div><span>PIERNA HÁBIL</span><strong>${p.foot==='Left'?'Izquierda':'Derecha'}</strong></div><div><span>ALTURA</span><strong>${p.height} cm</strong></div><div><span>PRECIO AURA</span><strong>${fmt(C.price(p))}</strong></div></div>${owned?btn(`${icon('check')} EN TU CLUB`,'close-modal',true):offered?btn(`FICHAR · ${fmt(C.price(p))} MONEDAS`,'buy-player',true,`data-id="${id}" ${s.coins<C.price(p)||s.roster.length>=32?'disabled':''}`):btn('CONTACTAR · 200 MONEDAS','scout-player',true,`data-id="${id}" ${s.coins<200?'disabled':''}`)}<small>${owned?(s.lineup.includes(id)?'Titular. Puedes cambiar su puesto en Mi equipo.':'Suplente disponible para tu once.'):offered?(s.coins<C.price(p)?'Te faltan monedas para completar este fichaje.':'Una vez fichado, se guardará en tu plantilla.'):'El contacto añade una oferta al mercado. El fichaje se paga aparte.'}</small>${!owned?btn(s.watchlist.includes(id)?'Dejar de seguir':'Seguir jugador','toggle-watch',false,`data-id="${esc(id)}" aria-pressed="${s.watchlist.includes(id)}"`):''}${offered&&!owned?btn('Negociar o pedir cesión','negotiate-player',false,`data-id="${esc(id)}"`):''}${coachButtons}${benchAction}${owned&&!s.revolution.loans[id]&&!s.lineup.includes(id)?`<button class="release-button" data-action="release-player" data-id="${id}">Vender suplente · +${fmt(C.sellPrice(p))} monedas</button>`:''}</div></div><div class="modal-footer">Base FC 26 · 21/09/2025 · Precios propios de AURA DREAM.</div>`);
 }
 function showCaptain(){if(s.captainPicked)return;modal('ELIGE A TU CAPITÁN',`<p class="modal-text" style="margin-bottom:20px">Tu primera estrella es gratis. Elige a uno para reforzar tu once.</p><div class="captain-options">${['277643','158023','256079'].map(id=>byId.get(id)).filter(Boolean).map(p=>card(p,{captain:true})).join('')}</div><div class="modal-footer">Puedes elegir una sola vez. Los otros jugadores seguirán disponibles en el catálogo.</div>`);}
 function pickCaptain(id){try{C.pickCaptain(s,byId.get(id),byId);persist();$('#modal').close();render();toast(`¡${byId.get(id).name} es tu nuevo capitán!`);}catch(e){toast(e.message,true);}}
@@ -165,19 +191,33 @@ function fixtureFor(plan){
   const upcoming=C.fixture(s);
   return upcoming&&{...upcoming,name:C.DIVISIONS[s.division-1],stage:'Jornada '+(s.league.round+1)};
 }
+function matchSquad(plan){
+  const nation=plan.key==='world-cup'?s.clubProgress.contests.nation:null;
+  const draft=plan.kind==='draft';
+  if(nation||draft){
+    const lineup=nation?Contests.nationalLineup(players,nation):s.clubProgress.contests.draft.lineup;
+    if(lineup.length!==11||lineup.some(id=>!byId.has(id)))throw Error('Completa los once puestos antes de jugar.');
+    return {lineup,bench:[],formation:'4-3-3',name:nation?Contests.NATIONS[nation]:'Mi Dream Draft',
+      player:id=>({...byId.get(id),condition:100})};
+  }
+  const {bench}=Club.benchPlayers(s,{get:getPlayer});
+  return {lineup:s.lineup,bench,formation:s.formation,name:s.clubName,player:id=>({...getPlayer(id),condition:Club.condition(s,id)})};
+}
 function showPreMatch(kind='league',key=''){
   matchPlan={kind,key};
   const f=fixtureFor(matchPlan);
   if(!f){go(kind==='league'?'league':'cups');return;}
-  const scenario=kind==='scenario',canSimulate=!scenario&&kind!=='friendly';
+  const scenario=kind==='scenario',canSimulate=!['scenario','friendly','draft','survival'].includes(kind);
+  const squad=matchSquad(matchPlan);
   const pending=kind==='league'?s.pending:s.clubProgress.pending?.kind===kind&&s.clubProgress.pending?.key===key;
   modal('Preparar partido',`<p class="section-meta">${esc(f.name)} · ${esc(f.stage??(scenario?'Minuto '+f.minute:'Amistoso'))}</p>
-    <div class="prematch-versus"><div><strong>${esc(s.clubName)}</strong><small>${C.lineupRating(s,{get:getPlayer})} GRL · ${s.formation}</small></div>
+    <div class="prematch-versus"><div><strong>${esc(squad.name)}</strong><small>${C.lineupRating(squad,{get:squad.player})} GRL · ${squad.formation}</small></div>
     <span>${scenario?f.score.join('–'):'VS'}</span><div><strong>${esc(f.opponent.name)}</strong><small>${f.opponent.rating} GRL</small></div></div>
     <p class="modal-text">${scenario?esc(f.brief):'Dificultad '+difficultyLabel()+' · '+s.settings.duration/60+' minutos reales'}</p>
     <div class="inline-actions">${btn(icon('play')+' '+(pending?'Retomar en 3D':'Jugar en 3D'),'play',true)}${canSimulate?btn('Simular partido','simulate'):''}</div>`);
 }
-const difficultyLabel=()=>({easy:'Fácil',normal:'Normal',hard:'Difícil'}[s.settings.difficulty]);
+const difficultyLabel=()=>({easy:'Fácil',normal:'Normal',hard:'Difícil',adaptive:'Adaptable'}[s.settings.difficulty]);
+const activePanel=page=>pageParent[page]||page;
 function beginFixture(plan){
   return plan.kind==='league'?C.beginMatch(s):Club.beginExtra(s,plan.kind,plan.key);
 }
@@ -187,7 +227,10 @@ function recordMatch(result,plan){
   if(plan.kind==='league'){
     record=C.finishMatch(s,result,players,byId);
     Club.recordActivity(s,record);
+    Revolution.matchday(s,record);
+    if(Revolution.tickLoans(s,byId).length)Club.restoreClub(s);
   }else record=Club.finishExtra(s,result,players);
+  if(!['friendly','draft'].includes(plan.kind)&&plan.key!=='world-cup')Revolution.recordPlayers(s,result,record);
   persist();render();return record;
 }
 async function play3D(){
@@ -197,12 +240,12 @@ async function play3D(){
   $('#modal').close();
   loadingMatch=true;pauseAfterLoading=false;
   try{
+    const {name,lineup,bench,formation,player}=matchSquad(plan);
     const pending=beginFixture(plan);
     persist();
-    const {SoccerMatch}=await import('./match-101.js?v=27-vision102-fluido-seguimiento');
-    const {bench}=Club.benchPlayers(s,{get:getPlayer});
-    const roster=new Map([...s.lineup,...bench].map(id=>[id,{...getPlayer(id),condition:Club.condition(s,id)}]));
-    const matchState={...s,pending,bench,matchColors:Club.KITS[s.clubProgress.kit].colors,settings:{...s.settings}};
+    const {SoccerMatch}=await import('./match-101.js?v=27-revolution11');
+    const roster=new Map([...lineup,...bench].map(id=>[id,player(id)]));
+    const matchState={...s,pending,lineup,bench,formation,clubName:name,matchColors:Revolution.kit(s,Club.KITS[s.clubProgress.kit].colors),settings:{...s.settings}};
     const active=new SoccerMatch({state:matchState,byId:roster,opponent:f.opponent,home:f.home,
       scenario:plan.kind==='scenario'?f:undefined,onFinish:result=>recordMatch(result,plan),
       onExit:()=>{match?.destroy();match=null;$('#match-screen').hidden=true;document.body.style.overflow='';render();}});
@@ -219,20 +262,21 @@ async function play3D(){
 function simulate(){
   if(match||loadingMatch||saveConflict)return;
   const plan=matchPlan,f=fixtureFor(plan);
-  if(!f||plan.kind==='scenario'||plan.kind==='friendly')return;
+  if(!f||['scenario','friendly','draft','survival'].includes(plan.kind))return;
+  const squad=matchSquad(plan);
   const pending=beginFixture(plan);
-  const avgCondition=s.lineup.reduce((total,id)=>total+Club.condition(s,id),0)/11;
-  const ours=C.lineupRating(s,{get:getPlayer})-(100-avgCondition)*.075;
+  const avgCondition=squad.lineup.reduce((total,id)=>total+squad.player(id).condition,0)/11;
+  const ours=C.lineupRating(squad,{get:squad.player})-(100-avgCondition)*.075;
   const opponent=f.opponent.rating;
   const random=C.seeded(s.seed+s.played*109+s.clubProgress.sequence*9221+93);
   const [homeGoals,awayGoals]=C.simulateScore(f.home?ours:opponent,f.home?opponent:ours,random);
-  const candidates=s.lineup.filter(id=>C.positions(getPlayer(id)).some(pos=>['ST','CF','LW','RW','CAM'].includes(pos)));
-  const shooters=candidates.length?candidates:s.lineup.slice(-4);
+  const candidates=squad.lineup.filter(id=>C.positions(squad.player(id)).some(pos=>['ST','CF','LW','RW','CAM'].includes(pos)));
+  const shooters=candidates.length?candidates:squad.lineup.slice(-4);
   const scorers=Array.from({length:f.home?homeGoals:awayGoals},()=>shooters[Math.floor(random()*shooters.length)]);
   const result=recordMatch({id:pending.id,homeGoals,awayGoals,mode:'simulation',scorers},plan);
   globalThis.AuraActivity?.markPlayed();
   modal('Resultado del partido',`<p class="section-meta">${esc(f.name)} · Simulado</p><div class="prematch-versus">
-    <strong>${esc(s.clubName)}</strong><span>${result.ourGoals}–${result.theirGoals}</span><strong>${esc(result.opponent)}</strong></div>
+    <strong>${esc(squad.name)}</strong><span>${result.ourGoals}–${result.theirGoals}</span><strong>${esc(result.opponent)}</strong></div>
     <p class="reward-line">+${fmt(result.reward)} monedas</p><div class="inline-actions">${btn('Continuar','close-modal',true)}${btn('Ver mercado','result-market')}</div>`);
 }
 function showSettings(){
@@ -240,12 +284,17 @@ function showSettings(){
   const options=(list,current)=>list.map(([value,name])=>`<option value="${value}" ${current===value?'selected':''}>${name}</option>`).join('');
   modal('Configuración',`<form id="settings-form" class="settings-form">
     <label>Nombre del club<input name="clubName" maxlength="28" required value="${esc(s.clubName)}"></label>
-    <div class="field-row"><label>Dificultad<select name="difficulty">${options([['easy','Fácil'],['normal','Normal'],['hard','Difícil']],s.settings.difficulty)}</select></label>
+    <div class="field-row"><label>Dificultad<select name="difficulty">${options([['easy','Fácil'],['normal','Normal'],['hard','Difícil'],['adaptive','Adaptable']],s.settings.difficulty)}</select></label>
     <label>Duración<select name="duration">${options([[90,'1:30'],[120,'2:00'],[180,'3:00']],s.settings.duration)}</select></label></div>
     <div class="field-row"><label>Cámara<select name="camera">${options([['broadcast','TV · Transmisión'],['stadium','Arena Next · Pro Live'],['tele','Tele · Cercana'],['immersive','Campo · Ras de césped'],['wide','Panorámica']],s.settings.camera)}</select></label>
     <label>Gráficos<select name="quality">${options([['fluid','Fluido · objetivo 60 FPS'],['low','Rendimiento'],['medium','Equilibrado'],['high','Alto'],['ultra','Ultra']],s.settings.quality)}</select></label></div>
     <div class="field-row"><label>Ambiente<select name="stadium">${options([['night','Noche'],['sunset','Atardecer'],['day','Día']],s.settings.stadium)}</select></label>
     <label class="check-option"><input type="checkbox" name="macProfile" ${s.settings.macProfile?'checked':''}> Limitar renderizado a 60 FPS</label></div>
+    <div class="field-row"><label>Clima<select name="weather">${options(AuraMatchWeather.modes.map(id=>[id,AuraMatchWeather.conditions[id]?.label??'Dinámico']),s.settings.weather??'clear')}</select></label>
+    <label>Comentarios<select name="commentary">${options(AuraMatchCommentary.languages,AuraMatchCommentary.preference())}</select></label></div>
+    <label>Tamaño de controles táctiles<select name="touchSize">${options([['compact','Compacto'],['standard','Estándar'],['large','Grande']],s.settings.touchSize??'standard')}</select></label>
+    <details><summary>Personalizar teclas</summary><div class="field-row">${Object.entries({pass:'Pase',shoot:'Tiro',loft:'Pase alto',tackle:'Entrada',change:'Cambiar jugador'}).map(([action,label])=>
+      `<label>${label}<select name="key-${action}">${options(C.KEY_OPTIONS[action].map(value=>[value,value==='Space'?'Espacio':value.slice(3)]),C.keyLayout(s.settings)[action])}</select></label>`).join('')}</div></details>
     <div class="inline-actions">${btn('Aplicar perfil Mac','mac-profile')}<button type="submit" class="btn primary">Guardar ajustes</button></div></form>
     <div class="modal-footer"><h3>Controles</h3>
     <p>Teclado · WASD o flechas para moverte · E/J pase · Espacio/K tiro · L pase alto · Q cambiar · Shift correr.</p>
@@ -259,8 +308,11 @@ function showSettings(){
     if(!name)return;
     s.clubName=name;
     s.league.teams.find(team=>team.id==='dream').name=name;
-    for(const key of ['difficulty','camera','quality','stadium']) s.settings[key]=data.get(key);
+    for(const key of ['difficulty','camera','quality','stadium','weather']) s.settings[key]=data.get(key);
     s.settings.duration=Number(data.get('duration'));
+    s.settings.touchSize=data.get('touchSize');
+    s.settings.keys=C.keyLayout({keys:Object.fromEntries(Object.keys(C.KEY_OPTIONS).map(action=>[action,data.get('key-'+action)]))});
+    AuraMatchCommentary.setPreference(data.get('commentary'));
     s.settings.macProfile=data.has('macProfile');
     persist();$('#modal').close();render();toast('Ajustes guardados.');
   };
@@ -274,10 +326,127 @@ function macProfile(){
   toast('Perfil Mac seleccionado. Guarda los ajustes para aplicarlo.');
 }
 function showData(){modal('JUGADORES Y FUENTES',`<div class="modal-text"><p><strong>${fmt(players.length)} jugadores reales</strong> incluidos en la base FC 26 de referencia, con clubes, países, posiciones y atributos. No es una lista de todos los futbolistas del mundo.</p><p><strong>Fecha de los datos:</strong> 21 de septiembre de 2025. Clubes, edades y medias corresponden a esa fecha; no es una base en directo ni la base oficial de DLS 2026.</p><p>Base preparada por <a href="https://github.com/thompgt/fc26-player-analysis" target="_blank" rel="noopener">thompgt / fc26-player-analysis</a>, a partir de <a href="https://www.kaggle.com/datasets/rovnez/fc-26-fifa-26-player-data" target="_blank" rel="noopener">rovnez · FC 26 Player Data</a> (CC BY, según la fuente). Se normalizaron los campos y se adaptaron los precios a AURA.</p><p>Retratos: servidor público de imágenes de EA; algunas cartas muestran una silueta cuando no hay fotografía. Motor 3D: <a href="https://threejs.org" target="_blank" rel="noopener">Three.js</a>, licencia MIT.</p><p>AURA DREAM 27 es un juego original inspirado en juegos de carrera futbolística. Divisiones y rivales de esta carrera son ficticios. Comparte el estadio, modelos animados y tratamiento de imagen de AURA 10.0. Las caras son aproximaciones 3D con retratos fotográficos cuando están disponibles; no son escaneos. Proyecto no afiliado a First Touch Games, Dream League Soccer ni EA.</p></div>`);}
+function decodeCareer(value){
+  const validPlayers=new Map(players.map(player=>[player.id,player]));
+  for(const player of Revolution.youthFromSave(value?.revolution?.youth))validPlayers.set(player.id,player);
+  return C.validateSave(value,validPlayers);
+}
+function restoreCareer(value){
+  Club.restoreClub(value);
+  Revolution.restore(value);
+  installYouth(value);
+}
+function installYouth(value){
+  for(const id of byId.keys())if(id.startsWith('cantera-'))byId.delete(id);
+  for(const player of value.revolution.youth)byId.set(player.id,player);
+}
+function editIdentity(){
+  const id=s.revolution.identity;
+  modal('Identidad de tu club',`<form id="identity-form" class="settings-form">
+    <label>Nombre del estadio<input name="stadium" required maxlength="32" value="${esc(id.stadium)}"></label>
+    <label>Lema del club<input name="motto" maxlength="38" value="${esc(id.motto)}"></label>
+    <div class="field-row"><label>Forma del escudo<select name="shape">${Object.entries(Revolution.CRESTS).map(([value,label])=>`<option value="${value}" ${id.shape===value?'selected':''}>${label}</option>`).join('')}</select></label>
+    <label>Menús<select name="theme"><option value="light">Celeste</option><option value="dark" ${id.theme==='dark'?'selected':''}>Oscuro</option></select></label></div>
+    <label class="check-option"><input name="customKit" type="checkbox" ${id.customKit?'checked':''}> Usar mis colores en el campo</label>
+    <div class="field-row"><label>Principal<input name="primary" type="color" value="${id.primary}"></label><label>Secundario<input name="secondary" type="color" value="${id.secondary}"></label></div>
+    <button class="btn primary" type="submit">Guardar identidad</button></form>`);
+  $('#identity-form').onsubmit=event=>{
+    event.preventDefault();
+    if(saveConflict)return;
+    const input=Object.fromEntries(new FormData(event.target));
+    Revolution.saveIdentity(s,{...input,customKit:input.customKit==='on'});
+    if(persist()){$('#modal').close();render();toast('Identidad actualizada.');}
+  };
+}
+function negotiatePlayer(id){
+  const p=byId.get(id);
+  if(!p||!s.market.includes(id))return;
+  const asking=C.price(p),fee=Revolution.loanFee(p);
+  const comparisons=Object.entries({pace:'Velocidad',shooting:'Tiro',passing:'Pase',defending:'Defensa',physical:'Físico'}).map(([key,label])=>{
+    const similar=s.lineup.map(getPlayer).filter(player=>C.fits(player,C.positions(p)[0])>=2);
+    const best=similar.reduce((value,player)=>Math.max(value,Number(player[key])||0),0);
+    return `<div class="recruit-row"><strong>${label}</strong><span>${p[key]??'—'} · Mejor titular ${best||'—'}</span></div>`;
+  }).join('');
+  modal('Negociar fichaje',`<p>${esc(p.name)} · ${p.overall} GRL · Precio: ${fmt(asking)} monedas</p>${comparisons}
+    <form id="dream-offer" class="settings-form"><label>Oferta<input name="price" type="number" min="1" max="${asking}" step="1" value="${Math.min(asking,s.coins)}" required></label>
+    <button type="submit" class="btn primary">Presentar oferta</button><p role="status"></p></form>
+    ${btn('Cesión por 4 jornadas · '+fmt(fee)+' monedas','loan-player',false,`data-id="${esc(id)}" ${s.coins<fee?'disabled':''}`)}`);
+  const form=$('#dream-offer');
+  form.onsubmit=event=>{
+    event.preventDefault();if(saveConflict)return;
+    const result=Revolution.negotiate(s,p,Number(new FormData(form).get('price')));
+    if(!result.ok){form.querySelector('[role="status"]').textContent='Oferta rechazada. El club solicita al menos '+fmt(result.minimum)+' monedas.';return;}
+    Club.recordSigning(s);Club.keepLockedOffer(s);persist();$('#modal').close();render();toast(p.name+' fichado.');
+  };
+}
+function beginStreet(size){
+  if(match||loadingMatch||AuraStreet.isRunning()||![3,5].includes(size))return;
+  const current=s;
+  const squad=s.lineup.map(getPlayer).filter(Boolean);
+  const roster=squad.slice().sort((a,b)=>b.overall-a.overall).slice(0,size);
+  const rival=['Ángel Vega','Nico Vidal','Bruno Norte','Gael Díaz','Andrés Luna'].slice(0,size).map((name,i)=>({id:'street-rival-'+i,name,overall:Math.min(88,76+(8-s.division)*2),pos:i===0?'POR':'MC'}));
+  AuraStreet.open(roster,rival,{brand:'DREAM STREET',homeName:s.clubName,awayName:'Barrio Estelar',goalLimit:5,seconds:120,onFinish:result=>{
+    if(s!==current||saveConflict)return;
+    const games=s.revolution.sideGames;
+    games.streetGames++;
+    if(result.home>result.away){games.streetWins++;s.clubProgress.xp+=35;}
+    else s.clubProgress.xp+=15;
+    persist();render();
+  },onClose:()=>render()});
+}
+function showShootout(newGame=false){
+  const games=s.revolution.sideGames;
+  if(newGame||!games.shootout){
+    const rating=Math.max(45,C.lineupRating(s,{get:getPlayer}));
+    games.shootout=AuraPenaltyChallenge.create(s.clubName,s.clubName==='Barrio Estelar'?'Club Boreal':'Barrio Estelar',rating,78);
+    persist();
+  }
+  const contest=games.shootout,ended=contest.status==='finished',attacking=AuraPenaltyChallenge.side(contest)===0;
+  const directions={left:'Izquierda',center:'Centro',right:'Derecha'};
+  const last=contest.kicks.at(-1);
+  const hint=last?(last.side===0?'Tu tiro · ':'Tiro rival · ')+(last.scored?'Gol':'Sin gol'):'';
+  modal('Penaltis de DREAM',`<div class="prematch-versus"><strong>${esc(contest.home)}</strong><span>${contest.score.join('–')}</span><strong>${esc(contest.away)}</strong></div>
+    <p role="status">${ended?'Ganador · '+esc(contest.winner):attacking?'Elige dónde disparar.':'Elige hacia dónde lanzarte.'} ${hint}</p>
+    <div class="tab-row">${ended?btn('Nueva tanda','new-shootout',true):AuraPenaltyChallenge.directions.map(direction=>
+      btn(directions[direction],'shootout-kick',false,`data-id="${direction}"`)).join('')}</div>
+    <p>Victorias en penaltis · ${games.penaltyWins}</p>`);
+}
+function showFreeKicks(last=null){
+  const games=s.revolution.sideGames,area=SetPieces.target(games.freeAttempts);
+  modal('Tiros libres de DREAM',`<p class="section-meta">Aciertos: ${games.freeHits} de ${games.freeAttempts} · Récord ${games.freeBest}/5</p>
+    ${area?`<p>Objetivo: <strong>${area.position}</strong> · Portería a ${area.x} m. Supera la barrera y ajusta el efecto.</p>
+      <form id="free-kick-form" class="settings-form">
+        ${[['angle','Ángulo',-19,19,0],['power','Potencia',25,100,42],['lift','Elevación',4,27,25],['curve','Efecto',-1,1,0]].map(([key,label,min,max,value])=>
+          `<label>${label}<input type="range" name="${key}" min="${min}" max="${max}" step="${key==='curve'?'.1':'1'}" value="${value}"><output>${value}</output></label>`).join('')}
+        <button class="btn primary" type="submit">Disparar</button></form>`:btn('Volver a entrenar','reset-free-kicks',true)}
+    <p role="status">${esc(last?.message??'')}</p>${last?`<canvas id="free-kick-flight" width="420" height="120" aria-label="Trayectoria del último tiro"></canvas>`:''}`);
+  if(last){
+    const ctx=$('#free-kick-flight').getContext('2d');
+    ctx.fillStyle='#e8f4ff';ctx.fillRect(0,0,420,120);
+    ctx.fillStyle='#8aa9c5';ctx.fillRect(125,74,6,36);
+    ctx.strokeStyle='#125ca8';ctx.lineWidth=3;ctx.beginPath();
+    last.samples.forEach((p,i)=>{const x=12+p.x*12,y=110-p.y*10;if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);});
+    ctx.stroke();
+  }
+  const form=$('#free-kick-form');
+  if(!form)return;
+  form.oninput=event=>{if(event.target.type==='range')event.target.nextElementSibling.value=event.target.value;};
+  form.onsubmit=event=>{
+    event.preventDefault();
+    if(saveConflict)return;
+    const values=Object.fromEntries([...new FormData(form)].map(([key,value])=>[key,Number(value)]));
+    const rating=Math.max(...s.lineup.map(id=>getPlayer(id)?.shooting??60));
+    const shot=SetPieces.shoot(area,values,rating);
+    games.freeAttempts++;if(shot.hit)games.freeHits++;
+    games.freeBest=Math.max(games.freeBest,games.freeHits);
+    if(games.freeAttempts===5&&games.freeHits>=3&&games.freePaid!==s.season){games.freePaid=s.season;s.coins+=500;}
+    persist();showFreeKicks(shot);
+  };
+}
 function exportSave(){const blob=new Blob([JSON.stringify({app:'AURA DREAM',exportedAt:new Date().toISOString(),career:s},null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`AURA_DREAM_partida_T${s.season}_J${s.league.round}.json`;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);toast('Copia de la partida descargada.');}
 async function importSave(e){
   const file=e.target.files[0];if(!file)return;
-  try{if(file.size>2e6)throw Error('La copia es demasiado grande.');const value=JSON.parse(await file.text());const candidate=C.validateSave(value.career??value,byId);Club.restoreClub(candidate);modal('IMPORTAR PARTIDA',`<p class="modal-text">Vas a cargar la partida de <strong>${esc(candidate.clubName)}</strong>, temporada ${candidate.season}, jornada ${candidate.league.round}. Sustituirá el progreso de este navegador.</p><div class="inline-actions" style="margin-top:22px">${btn('DESCARGAR MI PARTIDA ACTUAL','export-save')}${btn('CARGAR ESTA COPIA','confirm-import',true)}</div>`);importSave.candidate=candidate;}catch(err){toast(err.message||'No se pudo leer la partida.',true);}
+  try{if(file.size>2e6)throw Error('La copia es demasiado grande.');const value=JSON.parse(await file.text());const candidate=decodeCareer(value.career??value);modal('IMPORTAR PARTIDA',`<p class="modal-text">Vas a cargar la partida de <strong>${esc(candidate.clubName)}</strong>, temporada ${candidate.season}, jornada ${candidate.league.round}. Sustituirá el progreso de este navegador.</p><div class="inline-actions" style="margin-top:22px">${btn('DESCARGAR MI PARTIDA ACTUAL','export-save')}${btn('CARGAR ESTA COPIA','confirm-import',true)}</div>`);importSave.candidate=candidate;}catch(err){toast(err.message||'No se pudo leer la partida.',true);}
 }
 document.addEventListener('change',event=>{
   if(!s||saveConflict)return;
@@ -288,6 +457,10 @@ document.addEventListener('change',event=>{
   }
   if(target.id==='recruit-position')recruitPosition=target.value;
   if(target.id==='training-player'){trainingPlayer=target.value;render();}
+  if(target.id==='dream-nation'&&Object.hasOwn(Contests.NATIONS,target.value)&&!Club.cupStatus(s,'world-cup').rounds.length&&s.clubProgress.pending?.key!=='world-cup'){
+    if(Contests.nationalLineup(players,target.value).length!==11){toast('La base no tiene suficientes jugadores para esa selección.',true);return;}
+    s.clubProgress.contests.nation=target.value;persist();render();
+  }
 });
 function swapLineup(index,id){
   if(!s.roster.includes(id)||!Number.isInteger(index)||index<0||index>=s.lineup.length)return;
@@ -319,9 +492,39 @@ const actions={
   'result-market':()=>{$('#modal').close();marketView='offers';go('market');},
   'market-offers':()=>{marketView='offers';render();},
   'market-watchlist':()=>{marketView='watchlist';render();},
+  'club-identity':editIdentity,
+  'expand-stand':id=>changeClub(()=>Revolution.expand(s,'stands',id),'Grada ampliada.'),
+  'expand-facility':id=>changeClub(()=>Revolution.expand(s,'facilities',id),'Instalación mejorada.'),
+  'choose-sponsor':id=>changeClub(()=>Revolution.chooseSponsor(s,id),'Patrocinio firmado para la temporada.'),
+  'academy-prospect':()=>{
+    const prospect=Revolution.academyProspect(s);
+    byId.set(prospect.id,prospect);persist();render();showPlayer(prospect.id);
+    toast(prospect.name+' se incorpora desde la cantera.');
+  },
+  'start-draft':()=>changeClub(()=>Contests.startDraft(s),'Circuito de draft iniciado.'),
+  'select-draft':id=>changeClub(()=>Contests.select(s,players,id),'Jugador seleccionado.'),
+  'start-survival':()=>changeClub(()=>Contests.startSurvival(s),'Racha de supervivencia iniciada.'),
+  'street-dream':id=>beginStreet(Number(id)),
+  'show-shootout':()=>showShootout(),
+  'show-free-kicks':()=>showFreeKicks(),
+  'reset-free-kicks':()=>{
+    const games=s.revolution.sideGames;games.freeAttempts=0;games.freeHits=0;persist();showFreeKicks();
+  },
+  'new-shootout':()=>showShootout(true),
+  'shootout-kick':id=>{
+    const games=s.revolution.sideGames,contest=games.shootout;
+    if(!AuraPenaltyChallenge.kick(contest,id))return;
+    if(contest.status==='finished'&&contest.winner===contest.home){
+      games.penaltyWins++;
+      if(games.penaltyPaid!==s.season){games.penaltyPaid=s.season;s.coins+=450;}
+    }
+    persist();showShootout();
+  },
+  'toggle-board':()=>changeClub(()=>{const id=s.revolution.identity;id.board=id.board==='angled'?'flat':'angled';}),
   'reserve-offer':id=>{const locked=Club.setLockedOffer(s,id);persist();render();toast(locked?'Oferta reservada para la siguiente ventana.':'Oferta liberada.');},
   recruit:(id,kind)=>{
     const found=Club.recruit(s,players,id,kind,recruitPosition);
+    if(kind==='agent')Revolution.recordTransfer(s,found[0],'agent',0);
     persist();render();
     if(kind==='agent')showPlayer(found[0].id);
     toast(kind==='agent'?'Nuevo fichaje · '+found[0].name:'Ofertas recibidas · '+found.map(player=>player.name).join(', '));
@@ -331,8 +534,14 @@ const actions={
     toast(watching?'Jugador añadido al seguimiento.':'Jugador eliminado del seguimiento.');
   },
   'buy-player':id=>{
-    C.buy(s,byId.get(id));Club.recordSigning(s);Club.keepLockedOffer(s);persist();$('#modal').close();render();
+    const player=byId.get(id),price=C.buy(s,player);
+    Revolution.recordTransfer(s,player,'bought',price);Club.recordSigning(s);Club.keepLockedOffer(s);persist();$('#modal').close();render();
     toast('¡Fichado! '+getPlayer(id).name+' ya forma parte de tu club.');
+  },
+  'negotiate-player':negotiatePlayer,
+  'loan-player':id=>{
+    const player=byId.get(id);
+    Revolution.loan(s,player);Club.keepLockedOffer(s);persist();$('#modal').close();render();toast(player.name+' llega cedido por cuatro jornadas.');
   },
   'scout-player':id=>{
     C.scout(s,byId.get(id));persist();$('#modal').close();marketView='offers';go('market');toast('Oferta recibida por '+getPlayer(id).name+'.');
@@ -342,11 +551,12 @@ const actions={
     modal('Vender jugador',`<p class="modal-text">${esc(player.name)} saldrá de tu plantilla y recibirás ${fmt(C.sellPrice(byId.get(id)))} monedas.</p><div class="inline-actions">${btn('Confirmar venta','confirm-release',false,`data-id="${id}"`)}</div>`);
   },
   'confirm-release':id=>{
+    if(s.revolution.loans[id])throw Error('Una cesión no se puede vender.');
     const player=byId.get(id),value=C.release(s,player);
-    Club.restoreClub(s);persist();$('#modal').close();render();toast(player.name+' vendido · +'+fmt(value)+' monedas.');
+    Revolution.recordTransfer(s,player,'sold',value);Club.restoreClub(s);persist();$('#modal').close();render();toast(player.name+' vendido · +'+fmt(value)+' monedas.');
   },
   'next-season':()=>{
-    const movement=C.nextSeason(s);Club.restoreClub(s);persist();render();toast(movement+' · Temporada '+s.season);
+    const movement=C.nextSeason(s);Revolution.tickLoans(s,byId,true);Revolution.developYouth(s);Club.restoreClub(s);persist();render();toast(movement+' · Temporada '+s.season);
   },
   'best-eleven':()=>changeClub(()=>{C.setFormation(s,s.formation,{get:getPlayer});selectedSlot=null;},'Once ordenado por media y posición.'),
   bench:()=>{showReserves=false;render();},
@@ -366,7 +576,7 @@ const actions={
   'claim-reward':id=>changeClub(()=>Club.claimReward(s,Number(id)),'Premio de progreso cobrado.'),
   'claim-alliance':()=>changeClub(()=>Club.claimAlliance(s),'Premio de la alianza cobrado.'),
   'set-alliance':id=>{if(Object.hasOwn(Club.ALLIANCES,id))changeClub(()=>{s.clubProgress.alliance=id;},'Alianza seleccionada.');},
-  'set-kit':id=>{if(Object.hasOwn(Club.KITS,id))changeClub(()=>{s.clubProgress.kit=id;},'Nueva equipación seleccionada.');},
+  'set-kit':id=>{if(Object.hasOwn(Club.KITS,id))changeClub(()=>{s.clubProgress.kit=id;s.revolution.identity.customKit=false;},'Nueva equipación seleccionada.');},
   upgrade:()=>changeClub(()=>{
     if(s.stadium>=10||s.coins<s.stadium*2000)throw Error('La ampliación no está disponible.');
     s.coins-=s.stadium*2000;s.stadium++;
@@ -384,7 +594,7 @@ const actions={
   'import-save':()=>$('#save-import').click(),
   'confirm-import':()=>{
     if(!importSave.candidate)return;
-    s=importSave.candidate;importSave.candidate=null;persist();$('#modal').close();render();toast('Partida cargada.');
+    s=importSave.candidate;importSave.candidate=null;restoreCareer(s);persist();$('#modal').close();render();toast('Partida cargada.');
   },
   'data-info':showData,
 };
@@ -421,22 +631,38 @@ window.addEventListener('storage',event=>{
 async function boot(){
   try{
     await AuraProfiles.ready();
+    try{
+      const previous=JSON.parse(localStorage.getItem(C.SAVE_KEY)),loading=$('#loading-caption');
+      if(loading&&previous&&Number.isInteger(previous.season)&&Number.isFinite(previous.coins)){
+        loading.textContent=`Temporada ${previous.season} · ${fmt(previous.coins)} monedas · Cargando tu carrera…`;
+      }
+    }catch{}
     const [data,images,codes]=await Promise.all(['./dream/data/players.json','./dream/data/portraits.json','./dream/data/countries.json'].map(async url=>{const r=await fetch(url);if(!r.ok)throw Error('No se pudo cargar '+url);return r.json();}));
     players=C.unpack(data);byId=new Map(players.map(p=>[p.id,p]));players.forEach(p=>p.search=normal(`${p.name} ${p.fullName} ${p.club} ${p.country}`));portraits=new Set(images);countryCodes=codes;
     try{
       savedRaw=localStorage.getItem(C.SAVE_KEY);
-      s=savedRaw?C.validateSave(JSON.parse(savedRaw),byId):C.newCareer(players);
+      s=savedRaw?decodeCareer(JSON.parse(savedRaw)):C.newCareer(players);
       if(!savedRaw&&/Mac/.test(navigator.userAgent)){s.settings.macProfile=true;s.settings.camera='stadium';s.settings.quality='fluid';}
     }
     catch{let raw;try{raw=localStorage.getItem(C.SAVE_KEY);if(raw)localStorage.setItem(C.SAVE_KEY+'_recovery_'+Date.now(),raw);}catch{}s=C.newCareer(players);toast('No se pudo cargar la partida. Conservamos una copia de recuperación cuando el navegador lo permite.',true);}
-    Club.restoreClub(s);
+    restoreCareer(s);
     persist();$('#catalogue-count').textContent=`${fmt(players.length)} jugadores en el catálogo`;render();
     syncProfile();
     // Exposes only read-only diagnostics for checking the shipped data and engine.
-    window.AuraDream=Object.freeze({version:'10.4',getSnapshot:()=>structuredClone(s),playerCount:players.length});
+    window.AuraDream=Object.freeze({version:'11.0',getSnapshot:()=>structuredClone(s),playerCount:players.length});
   }catch(err){$('#content').innerHTML=`<div class="loading"><h1>NO PUDIMOS CARGAR TU CARRERA</h1><p>Comprueba tu conexión y vuelve a intentarlo.</p><button class="btn primary" id="retry-load" style="margin-top:20px">VOLVER A INTENTAR</button></div>`;$('#retry-load').onclick=boot;console.error(err);}
 }
 const syncProfile=AuraProfiles.watch('dream',profileSnapshot,applyProfileCommands);
+AuraProfileCloud.register('dream',{
+  export(){return savedRaw;},
+  import(raw){
+    if(match||loadingMatch)throw Error('Termina el partido antes de restaurar.');
+    const next=decodeCareer(JSON.parse(raw));
+    Club.restoreClub(next);Revolution.restore(next);
+    if(!persist(next))throw Error('No se pudo guardar la copia en este navegador.');
+    s=next;installYouth(s);render();syncProfile();
+  },
+});
 boot();
 
 // The parent owns mode navigation; DREAM owns only its career save.
@@ -445,6 +671,7 @@ $('#dream-back-aura').addEventListener('click',event=>{if(window.parent!==window
 window.addEventListener('message',event=>{
   if(window.parent===window||event.origin!==location.origin||event.source!==window.parent)return;
   if(event.data?.type==='AURA_DREAM_PAUSE'){pauseAfterLoading=true;match?.pause();}
+  if(event.data?.type==='AURA_DREAM_PAUSE'&&globalThis.AuraStreet?.getSession())AuraStreet.getSession().game.paused=true;
 });
 
 // Keep the DREAM brand inside this mode when the document base points to AURA.

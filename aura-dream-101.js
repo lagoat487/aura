@@ -5,9 +5,9 @@
  function origin(){return location.origin==='null'?'*':location.origin;}
  function ensure(){
   if(shell)return;
-  shell=document.createElement('section');shell.id='aura-dream-mode';shell.className='aura-dream-mode';shell.hidden=true;shell.setAttribute('role','dialog');shell.setAttribute('aria-modal','true');shell.setAttribute('aria-label','AURA DREAM 10.4');
-  shell.innerHTML='<header class="aura-dream-toolbar"><button type="button" data-dream-close>← VOLVER A AURA</button><strong>AURA DREAM <span>10.4</span></strong></header><div class="aura-dream-loading" role="status">Preparando AURA DREAM…</div>';
-  frame=document.createElement('iframe');frame.id='aura-dream-frame';frame.title='AURA DREAM 10.4';frame.setAttribute('allow','fullscreen; gamepad');frame.src=new URL('./dream/play.html?v=27-vision102-fluido-seguimiento-menus103-v104',document.baseURI).href;
+  shell=document.createElement('section');shell.id='aura-dream-mode';shell.className='aura-dream-mode';shell.hidden=true;shell.setAttribute('role','dialog');shell.setAttribute('aria-modal','true');shell.setAttribute('aria-label','AURA DREAM 11.0');
+  shell.innerHTML='<header class="aura-dream-toolbar"><button type="button" data-dream-close>← VOLVER A AURA</button><strong>AURA DREAM <span>11.0</span></strong></header><div class="aura-dream-loading" role="status">Preparando AURA DREAM…</div>';
+  frame=document.createElement('iframe');frame.id='aura-dream-frame';frame.title='AURA DREAM 11.0';frame.setAttribute('allow','fullscreen; gamepad');frame.src=new URL('./dream/play.html?v=27-revolution11',document.baseURI).href;
   frame.addEventListener('load',()=>{shell.querySelector('.aura-dream-loading').hidden=true;});
   shell.appendChild(frame);document.body.appendChild(shell);
   shell.querySelector('[data-dream-close]').addEventListener('click',()=>close());

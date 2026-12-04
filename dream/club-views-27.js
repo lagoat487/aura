@@ -1,5 +1,7 @@
 import * as C from './career.js?v=27-10.4';
 import * as Club from './club-progress-27.js?v=27-fluido';
+import * as Revolution from './club-revolution-11.js';
+import * as Contests from './contest-11.js';
 
 const PITCH_POSITIONS = {
   '4-3-3': [[50,86],[13,69],[37,69],[63,69],[87,69],[24,43],[50,51],[76,43],[15,20],[50,17],[85,20]],
@@ -55,7 +57,7 @@ export function clubViews(ui) {
       const label=`${game.opponent} ${game.ourGoals}–${game.theirGoals}`;
       return `<li class="rival-result ${outcome}" aria-label="${esc(label)}" title="${esc(label)}">${outcome}</li>`;
     }).join('');
-    return `${heading('AURA DREAM 10.4','Centro de carrera')}
+    return `${heading('AURA DREAM 11.0','Centro de carrera')}
       <div class="dream-home-grid">
         <section class="dream-feature" aria-label="Próximo partido">
           <div class="feature-copy">
@@ -96,7 +98,17 @@ export function clubViews(ui) {
           ${iconTile('spark','Ruta de premios',nextPrize<0?'Ruta completada':`${fmt(p.xp)} / ${fmt(Club.REWARDS[nextPrize].xp)} EXP`,'rewards','amber')}
           ${iconTile('stadium','Mi club',`Estadio nivel ${s.stadium}`,'stadium','pine')}
         </div>
-      </section>`;
+      </section>
+      ${news()}`;
+  }
+  function news(){
+    const s=state(),last=s.history[0],transfer=s.revolution?.transfers[0],trophy=s.clubProgress.trophies[0];
+    const headlines=[
+      last&&`${s.clubName} ${last.ourGoals}–${last.theirGoals} ${last.opponent} · Jornada ${last.round}`,
+      transfer&&`${transfer.name} · ${({bought:'Nuevo fichaje',sold:'Venta',agent:'Llegada por agente',youth:'Ascenso desde la cantera',loan:'Cesión'})[transfer.kind]}`,
+      trophy&&`${Club.CUPS[trophy.id].name} · Campeón en la temporada ${trophy.season}`,
+    ].filter(Boolean);
+    return headlines.length?`<section class="dream-panel content-panel"><div class="panel-heading"><h2>Noticias de tu club</h2></div><ul>${headlines.map(item=>`<li>${esc(item)}</li>`).join('')}</ul></section>`:'';
   }
   function league(){
     const s=state(), f=C.fixture(s);
@@ -144,17 +156,47 @@ export function clubViews(ui) {
         const status=Club.cupStatus(s,id), history=status.rounds;
         return `<section class="dream-panel cup-panel ${cup.color}"><div class="cup-heading"><span class="hub-tile-icon">${icon('trophy')}</span><div><h2>${cup.name}</h2><p>${esc(stageText(status,cup))}</p></div></div>
         <div class="cup-info"><span>${cup.size} clubes</span>${currency(cup.prize)}</div>
+        ${id==='world-cup'?`<label>Tu selección <select id="dream-nation" ${history.length||s.clubProgress.pending?.key===id?'disabled':''}>${Object.entries(Contests.NATIONS).map(([code,name])=>`<option value="${esc(code)}" ${code===s.clubProgress.contests.nation?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`:''}
         ${status.opponent?action('Preparar partido','extra-pre',id,true,'data-kind="cup"'):''}
         ${history.length?`<div class="cup-history">${history.map(round=>`<details ${round===history.at(-1)?'open':''}><summary>${roundNames[round.length*2]}</summary>
           ${round.map(game=>`<div class="cup-result"><span>${esc(Club.teamName(s,id,game.home))}</span><strong>${game.h}–${game.a}</strong><span>${esc(Club.teamName(s,id,game.away))}</span>${game.h===game.a?`<small>Penales · ${esc(Club.teamName(s,id,game.winner))}</small>`:''}</div>`).join('')}</details>`).join('')}</div>`:''}
         </section>`;
       }).join('')}</div>`;
   }
+  function contests(){
+    const s=state(),{draft,survival}=s.clubProgress.contests,slot=draft.lineup.length;
+    const format=C.FORMATIONS['4-3-3'];
+    const chosen=draft.lineup.map((id,i)=>`<li>${C.POSITION_ES[format[i]]} · ${esc(player(id)?.name??'Jugador')}</li>`).join('');
+    const choices=draft.active&&slot<11?ui.draftOffers():[];
+    const fixture=Contests.fixture(s,'draft');
+    return `${heading('Competiciones','Draft y supervivencia')}
+      <div class="club-panel-grid">
+        <section class="dream-panel">
+          <div class="panel-heading"><h2>Dream Draft</h2><span class="section-meta">${draft.champions} títulos</span></div>
+          <p>Elige un once temporal de entre tres opciones por puesto. Avanza por cuatro eliminatorias con victorias para ganar hasta 1.800 monedas.</p>
+          ${draft.active?slot<11?`<p>Elige ${C.POSITION_ES[format[slot]]} · ${slot+1}/11</p><div class="tab-row">${choices.map(p=>action(esc(p.name)+' · '+p.overall,'select-draft',esc(p.id),true)).join('')}</div>`:
+          `<p>${esc(fixture?.stage)}</p>${action('Jugar eliminatoria','extra-pre','tournament',true,'data-kind="draft"')}`:
+          btn(draft.runs>=3?'Inscripciones agotadas':'Empezar draft · '+fmt(Contests.DRAFT_FEE)+' monedas','start-draft',true,draft.runs>=3||s.coins<Contests.DRAFT_FEE?'disabled':'')}
+          ${slot?`<details><summary>Selección · ${slot}/11</summary><ul>${chosen}</ul></details>`:''}
+        </section>
+        <section class="dream-panel"><div class="panel-heading"><h2>Supervivencia</h2><b>${survival.best}/6 mejor racha</b></div>
+          <p>Gana seis partidos seguidos con tu plantilla. Cada rival es más fuerte. Cobras cada escalón una vez por temporada.</p>
+          ${meter(survival.wins,6)}
+          ${survival.active?action('Jugar partido '+(survival.wins+1),'extra-pre','series',true,'data-kind="survival"'):btn('Iniciar racha','start-survival',true)}
+        </section>
+        <section class="dream-panel"><div class="panel-heading"><h2>Dream Street</h2></div><p>Fútbol de barrio con paredes. ${s.revolution.sideGames.streetWins} victorias en ${s.revolution.sideGames.streetGames} partidos.</p>
+          <div class="tab-row">${action('Jugar 3 contra 3','street-dream',3,true)}${action('Jugar 5 contra 5','street-dream',5)}</div></section>
+        <section class="dream-panel"><div class="panel-heading"><h2>Penaltis</h2></div><p>Alterna tiros y paradas contra la IA. La primera tanda ganada de la temporada paga 450 monedas.</p>
+          ${btn(s.revolution.sideGames.shootout?.status==='playing'?'Retomar tanda':'Ir a penaltis','show-shootout',true)}</section>
+        <section class="dream-panel"><div class="panel-heading"><h2>Tiros libres</h2></div><p>Cinco retos de precisión con barrera. Récord: ${s.revolution.sideGames.freeBest}/5.</p>
+          ${btn('Entrenar tiros libres','show-free-kicks',true)}</section>
+      </div>`;
+  }
   function playerButton(id, prefix, attrs=''){
     const s=state(), p=player(id);
     return `<button class="${prefix}" ${attrs} aria-label="${esc(p.name)} · ${p.overall} de media">
       <span class="mini-rating">${p.overall}</span><img src="${portrait(p)}" alt="" loading="lazy" data-fallback="portrait">
-      <strong>${esc(p.name)}</strong><small>${C.POSITION_ES[C.positions(p)[0]]} · ${Club.condition(s,id)} %</small>
+      <strong>${esc(p.name)}</strong><small>${C.POSITION_ES[C.positions(p)[0]]} · ${Club.condition(s,id)} %${s.revolution?.loans[id]?' · Cesión '+s.revolution.loans[id]+' J':''}</small>
       </button>`;
   }
   function team(){
@@ -167,8 +209,9 @@ export function clubViews(ui) {
       <div class="squad-board">
         <section class="dream-panel pitch-panel">
           <div class="lineup-controls"><label for="formation">Formación <select id="formation">${Object.keys(C.FORMATIONS).map(key=>`<option ${key===s.formation?'selected':''}>${key}</option>`).join('')}</select></label>
-          ${btn('Mejor once','best-eleven',true)}${link('Centro de entrenamiento','training','secondary')}</div>
-          <div class="dream-pitch"><div class="dream-pitch-lines" aria-hidden="true"><i></i><i></i></div>
+          ${btn('Mejor once','best-eleven',true)}${link('Centro de entrenamiento','training','secondary')}${link('Estadísticas','squad-report','secondary')}
+          ${btn(s.revolution.identity.board==='angled'?'Vista plana':'Vista en perspectiva','toggle-board',false,`aria-pressed="${s.revolution.identity.board==='angled'}"`)}</div>
+          <div class="dream-pitch ${s.revolution.identity.board==='angled'?'pitch-angled':''}"><div class="dream-pitch-lines" aria-hidden="true"><i></i><i></i></div>
             ${s.lineup.map((id,index)=>{
               const [x,y]=positions[index], p=player(id), role=C.FORMATIONS[s.formation][index];
               return `<div class="pitch-slot ${selection===index?'selected':''}" style="--x:${x}%;--y:${y}%">${playerButton(id,'pitch-card',`data-slot="${index}" aria-pressed="${selection===index}" title="${C.POSITION_ES[role]}${C.fits(p,role)<2?' · fuera de posición':''}"`)}</div>`;
@@ -219,7 +262,7 @@ export function clubViews(ui) {
         }).join('')}
       </section><section class="dream-panel"><div class="panel-heading"><h2>Fisio</h2>${icon('health')}</div>
         <div class="fixture-mini"><div><strong>${esc(selected.name)}</strong><p>Condición · ${Club.condition(s,pick)} %</p></div></div>
-        ${meter(Club.condition(s,pick),100)}${action('Recuperar · 180 monedas','recover',pick,true,Club.condition(s,pick)===100||s.coins<180?'disabled':'')}
+        ${meter(Club.condition(s,pick),100)}${action('Recuperar · '+fmt(Club.recoveryCost(s))+' monedas','recover',pick,true,Club.condition(s,pick)===100||s.coins<Club.recoveryCost(s)?'disabled':'')}
       </section></div>`;
   }
   function scenarios(){
@@ -257,14 +300,15 @@ export function clubViews(ui) {
   }
   function stadium(){
     const s=state(), p=s.clubProgress, alliance=Club.ALLIANCES[p.alliance], cost=s.stadium*2000, facilityCost=p.facility*1500;
+    const identity=s.revolution.identity;
     Club.refreshWindows(s);
-    return `${heading('Administración','Mi club',esc(s.clubName),btn('Editar nombre y ajustes','settings'))}
+    return `${heading(esc(s.clubName),'Mi club',esc(identity.motto),link('Abrir oficinas','office','primary'))}
       <div class="club-panel-grid">
-        <section class="dream-panel stadium-card"><span class="section-meta">Nivel ${s.stadium} / 10</span><h2>Dream Arena</h2><p>${fmt(s.stadium*5000)} asientos · +${s.stadium*50} monedas por jornada de liga</p>${btn(s.stadium===10?'Estadio al máximo':'Ampliar · '+fmt(cost)+' monedas','upgrade',true,s.stadium===10||s.coins<cost?'disabled':'')}</section>
+        <section class="dream-panel stadium-card"><span class="section-meta">Nivel ${s.stadium} / 10</span><h2>${esc(identity.stadium)}</h2><p>${fmt(Revolution.capacity(s))} asientos · +${s.stadium*50} monedas por jornada de liga</p>${btn(s.stadium===10?'Estadio al máximo':'Ampliar · '+fmt(cost)+' monedas','upgrade',true,s.stadium===10||s.coins<cost?'disabled':'')}</section>
         <section class="dream-panel"><div class="panel-heading"><h2>Centro de entrenamiento</h2></div><p>Nivel ${p.facility}/5 · Cada nivel reduce el coste de las sesiones.</p>
           ${btn(p.facility===5?'Centro al máximo':'Mejorar · '+fmt(facilityCost)+' monedas','upgrade-facility',true,p.facility===5||s.coins<facilityCost?'disabled':'')}${link('Entrenadores','training','secondary')}</section>
         <section class="dream-panel"><div class="panel-heading"><h2>Equipación</h2></div><div class="kit-grid">${Object.entries(Club.KITS).map(([id,kit])=>`<button class="kit-button" data-action="set-kit" data-id="${id}" aria-pressed="${p.kit===id}">
-          <span class="kit-preview" style="--kit:${kit.colors[0]};--kit-dark:${kit.colors[1]}">${icon('team')}</span><strong>${kit.name}</strong></button>`).join('')}</div></section>
+          <span class="kit-preview" style="--kit:${kit.colors[0]};--kit-dark:${kit.colors[1]}">${icon('team')}</span><strong>${kit.name}</strong></button>`).join('')}</div><div class="inline-actions">${btn('Editar escudo y colores','club-identity')}${btn('Cambiar nombre y ajustes','settings')}</div></section>
         <section class="dream-panel"><div class="panel-heading"><h2>Alianzas del club</h2></div><p>Completa una meta semanal con la alianza de tu club.</p>
           <div class="tab-row">${Object.entries(Club.ALLIANCES).map(([id,group])=>action(group.name,'set-alliance',id,p.alliance===id)).join('')}</div>
           ${alliance?`<p>${Math.min(alliance.target,p.weekly.stats.matches)}/${alliance.target} partidos · ${fmt(alliance.reward)} monedas y 2 fichas</p>
@@ -273,10 +317,48 @@ export function clubViews(ui) {
         <section class="dream-panel"><div class="panel-heading"><h2>Amistoso</h2></div><p>Prueba el once contra la Academia Boreal.</p>${action('Preparar amistoso','extra-pre','training',true,'data-kind="friendly"')}</section>
       </div>`;
   }
+  function office(){
+    const s=state(),r=s.revolution,m=r.finance;
+    const upgrade=(kind,name,id)=>{
+      const level=r[kind][id],cost=Revolution.expansionCost(level,kind);
+      return `<div class="recruit-row"><div><strong>${name}</strong><small>Nivel ${level} / 5</small></div>${action(level===5?'Nivel máximo':fmt(cost)+' monedas',kind==='stands'?'expand-stand':'expand-facility',id,false,level===5||s.coins<cost?'disabled':'')}</div>`;
+    };
+    const academyFee=400+r.facilities.academy*75;
+    const pendingAcademy=r.academySeason===s.season;
+    return `${heading('Mi club','Oficinas',esc(r.identity.stadium),link('Volver a Mi club','stadium','secondary'))}
+      <div class="club-panel-grid">
+        <section class="dream-panel"><div class="panel-heading"><h2>Tribunas</h2><b>${fmt(Revolution.capacity(s))} asientos</b></div>
+          ${Object.entries(Revolution.STANDS).map(([id,name])=>upgrade('stands',name,id)).join('')}</section>
+        <section class="dream-panel"><div class="panel-heading"><h2>Instalaciones</h2></div>
+          ${Object.entries(Revolution.FACILITIES).map(([id,name])=>upgrade('facilities',name,id)).join('')}
+          <p>La tienda aporta ingresos en casa y el centro médico reduce el coste de recuperación.</p>
+          ${btn(pendingAcademy?'Juvenil incorporado esta temporada':'Subir juvenil · '+fmt(academyFee)+' monedas','academy-prospect',true,
+            pendingAcademy||!r.facilities.academy||s.coins<academyFee||s.roster.length>=32?'disabled':'')}</section>
+        <section class="dream-panel"><div class="panel-heading"><h2>Patrocinio</h2></div>
+          ${Object.entries(Revolution.SPONSORS).map(([id,sponsor])=>`<div class="recruit-row"><div><strong>${sponsor.name}</strong><small>${sponsor.match} por partido en casa · ${sponsor.win} por victoria${sponsor.target?' con '+sponsor.target+' gol(es) o más':''}</small></div>
+          ${action(r.sponsor===id&&r.sponsorSeason===s.season?'Activo':'Firmar','choose-sponsor',id,false,r.sponsorSeason===s.season?'disabled':'')}</div>`).join('')}</section>
+        <section class="dream-panel"><div class="panel-heading"><h2>Ingresos del club</h2></div>
+          <p>Última asistencia · ${fmt(m.attendance)} aficionados</p><p>Último ingreso de local · ${fmt(m.last)} monedas</p>
+          <p>Taquilla acumulada · ${fmt(m.gate)} monedas</p><p>Comercio y patrocinios · ${fmt(m.commercial)} monedas</p>
+          ${link('Estadísticas de la plantilla','squad-report','secondary')}</section>
+      </div>`;
+  }
+  function squadReport(){
+    const s=state(),r=s.revolution;
+    const rows=s.roster.map(id=>({id,p:player(id),stats:r.stats[id]??{played:0,goals:0,assists:0}}))
+      .sort((a,b)=>b.stats.goals-a.stats.goals||b.stats.assists-a.stats.assists||b.stats.played-a.stats.played);
+    const types={bought:'Fichaje',sold:'Venta',agent:'Agente',youth:'Cantera',loan:'Cesión'};
+    return `${heading('Plantilla','Estadísticas del club','Datos de partidos y operaciones desde esta actualización.',link('Volver a Plantilla','team','secondary'))}
+      <section class="dream-panel standings-scroll"><table class="dream-standings"><thead><tr><th scope="col">Jugador</th><th scope="col">PJ</th><th scope="col">Goles</th><th scope="col">Asist.</th></tr></thead>
+      <tbody>${rows.map(({id,p,stats})=>`<tr><th scope="row"><button class="text-button" data-player="${esc(id)}">${esc(p.name)}</button></th><td>${stats.played}</td><td>${stats.goals}</td><td>${stats.assists}</td></tr>`).join('')}</tbody></table></section>
+      <section class="dream-panel content-panel"><div class="panel-heading"><h2>Historial de fichajes y ventas</h2></div>
+        ${r.transfers.length?r.transfers.map(entry=>`<div class="fixture-row"><span>${types[entry.kind]} · T${entry.season}</span><strong>${esc(entry.name)}</strong><b>${entry.kind==='agent'?'Fichas':(entry.kind==='sold'?'+':'−')+fmt(entry.coins)}</b></div>`).join(''):'<p>Todavía no hay movimientos registrados.</p>'}
+      </section>`;
+  }
   function history(){
     const s=state();
     const group=(name,records)=>`<section class="dream-panel history-group"><div class="panel-heading"><h2>${name}</h2></div>${records.length?records.map(match=>`<div class="history-result"><span class="rival-result ${match.ourGoals>match.theirGoals?'V':match.ourGoals===match.theirGoals?'E':'D'}">${match.ourGoals>match.theirGoals?'V':match.ourGoals===match.theirGoals?'E':'D'}</span><div><strong>${esc(match.opponent)}</strong><small>${match.name?esc(match.name):'Temporada '+match.season+' · J'+match.round} · ${match.mode==='abandoned'?'Abandono':match.mode==='simulation'?'Simulado':'3D'}</small></div><b>${match.ourGoals}–${match.theirGoals}</b><span>+${fmt(match.reward)}</span></div>`).join(''):'<p>Aún no hay partidos registrados.</p>'}</section>`;
     return `${heading('Carrera','Resultados')}${group('Liga',s.history)}${group('Copas y otros partidos',s.clubProgress.results)}`;
   }
-  return {home,league,cups,team,market,training,scenarios,rivals,challenges,rewards,stadium,history};
+  return {home,league,cups,contests,team,market,training,scenarios,rivals,challenges,rewards,stadium,history,office,'squad-report':squadReport};
 }

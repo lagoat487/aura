@@ -1,4 +1,5 @@
 import * as Career from './career.js?v=27-fluido';
+import * as Contests from './contest-11.js';
 
 export const KITS = {
   aurora: { name: 'Aurora', colors: ['#b4ed59', '#192e2a', '#f4f7e8'] },
@@ -14,6 +15,8 @@ export const ALLIANCES = {
 export const CUPS = {
   harbour: {name: 'Copa del Puerto', size: 8, opens: 0, prize: 2300, color: 'mint'},
   continental: {name: 'Copa Continental', size: 16, opens: 2, prize: 4300, color: 'amber'},
+  'dream-champions': {name:'Dream Champions',size:16,opens:3,prize:5000,color:'ice'},
+  'world-cup': {name:'Dream World Cup',size:16,opens:0,prize:3600,color:'mint'},
 };
 const CONTINENTAL = ['Aurora de Quito', 'Academia Boreal', 'Bahía Athletic', 'Ferro del Este', 'Mineral FC',
   'Real del Lago', 'Valle Olímpico', 'Monte Unido', 'Faro del Pacífico', 'Horizonte SC',
@@ -31,6 +34,9 @@ export const RECRUITERS = {
 export const COACHES = {
   fitness: {name:'Preparación física', keys:['pace','physical'], cost:430},
   technique: {name:'Técnica', keys:['shooting','passing','dribbling'], cost:540},
+  speed: {name:'Velocidad',keys:['pace'],cost:310},
+  defence: {name:'Defensa',keys:['defending'],cost:330},
+  endurance: {name:'Resistencia',keys:['physical'],cost:320},
   keeper: {name:'Porteros', keys:['defending','passing','physical'], cost:470, keeper:true},
 };
 export const REWARDS = [
@@ -117,6 +123,7 @@ export function restoreClub(s) {
     condition:Object.fromEntries(Object.entries(smallMap(previous.condition)).filter(([id]) => roster.has(id)).map(([id,value]) => [id,integer(value,38,100,100)])),
     cupSeason:s.season,
     cups:Object.fromEntries(Object.keys(CUPS).map(id => [id,cupHistory(s,id,cups[id])])),
+    contests:Contests.restore(previous.contests,s.season),
     scenarios:Array.isArray(previous.scenarios) ? [...new Set(previous.scenarios.filter(id => SCENARIOS.some(mode => mode.id === id)))] : [],
     rivals:{
       tier:integer(rivals.tier,1,5,5), block:integer(rivals.block,1,1_000_000,1),
@@ -225,10 +232,12 @@ export function train(s, player, key) {
   p.xp += 15;
   return effectivePlayer(s,player);
 }
+export const recoveryCost=s=>180-(s.revolution?.facilities?.medical??0)*18;
 export function recover(s, player) {
   if (!player || !s.roster.includes(player.id) || condition(s,player.id) === 100) throw Error('Elige a un jugador con fatiga.');
-  if (s.coins < 180) throw Error('Te faltan monedas para el fisio.');
-  s.coins -= 180;
+  const cost=recoveryCost(s);
+  if (s.coins < cost) throw Error('Te faltan monedas para el fisio.');
+  s.coins -= cost;
   s.clubProgress.condition[player.id] = 100;
 }
 export function setLockedOffer(s,id) {
@@ -272,10 +281,12 @@ export function recruit(s, pool, tier, kind, position = '') {
 }
 
 function cupTeams(s, id) {
-  const opponents = id === 'harbour' ? s.league.teams.filter(team => team.id !== 'dream') :
-    CONTINENTAL.map((name,i) => ({id:'continental-' + i,name,rating:95 - s.division * 4 + i % 6}));
-  const order = Career.shuffle(opponents,Career.seeded(s.seed + s.season * 113 + CUPS[id].size));
-  return [{id:'dream',name:s.clubName},...order];
+  const world=id==='world-cup',nation=s.clubProgress?.contests?.nation??'Ecuador';
+  const opponents = id === 'harbour' ? s.league.teams.filter(team => team.id !== 'dream') : world ?
+    Object.entries(Contests.NATIONS).filter(([id])=>id!==nation).map(([id,name],i)=>({id:'nation:'+id,name,rating:76+i%7})) :
+    CONTINENTAL.map((name,i) => ({id:'continental-' + i,name,rating:(id==='dream-champions'?102:95) - s.division * 4 + i % 6}));
+  const order = Career.shuffle(opponents,Career.seeded(s.seed + s.season * 113 + CUPS[id].size + (id==='dream-champions'?703:0)));
+  return [{id:'dream',name:world?(Contests.NATIONS[nation]??s.clubName):s.clubName},...order];
 }
 function remainingTeams(s,id,rounds) {
   const teams = cupTeams(s,id);
@@ -317,12 +328,14 @@ export function matchFixture(s, kind, key) {
   if (kind === 'friendly' && key === 'training') {
     return {kind,key,name:'Amistoso',stage:'Campo de entrenamiento',home:true,opponent:{name:'Academia Boreal',rating:Math.max(55,80 - s.division * 3)}};
   }
+  if((kind==='draft'&&key==='tournament')||(kind==='survival'&&key==='series'))return Contests.fixture(s,kind);
   return null;
 }
 function matchId(s,kind,key) { return ['dream',s.season,s.clubProgress.sequence,kind,key].join('-'); }
 export function beginExtra(s, kind, key) {
   const fixture = matchFixture(s,kind,key);
   if (!fixture) throw Error('El encuentro todavía no está disponible.');
+  if(s.clubProgress.pending&&(s.clubProgress.pending.kind!==kind||s.clubProgress.pending.key!==key))throw Error('Termina o abandona el encuentro independiente pendiente primero.');
   const pending = {kind,key,id:matchId(s,kind,key)};
   s.clubProgress.pending = pending;
   return pending;
@@ -342,7 +355,7 @@ function settleCup(s, key, result) {
   const p = s.clubProgress, cup = CUPS[key];
   if (p.cupSeason !== s.season) {
     p.cupSeason = s.season;
-    p.cups = {harbour:[],continental:[]};
+    p.cups = Object.fromEntries(Object.keys(CUPS).map(id=>[id,[]]));
   }
   const rounds = p.cups[key], random = Career.seeded(s.seed + p.sequence * 775 + s.season * 33);
   let teams = remainingTeams(s,key,rounds);
@@ -392,6 +405,7 @@ export function finishExtra(s, result, playerPool) {
   if (!abandoned && (kind === 'cup' || kind === 'rivals')) record.reward = 280 + (ourGoals > theirGoals ? 260 : 0);
   if (kind === 'cup') record.reward += settleCup(s,key,result);
   if (kind === 'rivals') record.reward += settleRivals(s,record) * Number(!abandoned);
+  if(kind==='draft'||kind==='survival')record.reward+=Contests.finish(s,kind,record);
   if (!abandoned && kind === 'scenario' && !p.scenarios.includes(key) &&
       (f.goal === 'draw' ? ourGoals >= theirGoals : ourGoals > theirGoals)) {
     p.scenarios.push(key);
@@ -404,9 +418,10 @@ export function finishExtra(s, result, playerPool) {
   p.sequence++;
   p.results.unshift(record);
   p.results = p.results.slice(0,60);
-  if (!abandoned && (kind === 'cup' || kind === 'rivals')) {
+  if (!abandoned && (kind === 'cup' && key!=='world-cup' || kind === 'rivals' || kind==='survival')) {
     Career.rotateMarket(s,playerPool);
     recordActivity(s,record);
   }
+  if(!abandoned&&(kind==='draft'||key==='world-cup'))p.xp+=45+(ourGoals>theirGoals?25:0);
   return record;
 }

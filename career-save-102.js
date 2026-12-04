@@ -60,5 +60,5 @@
     }
   }
 
-  return { KEY, BACKUP_KEY, load, save };
+  return { KEY, BACKUP_KEY, decode, load, save };
 });

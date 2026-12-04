@@ -3,7 +3,7 @@
   "use strict";
   const KEY="aura-ultimate-team-v1",BACKUP_KEY="aura-ultimate-team-backup-v1",FORMAT="aura-ut-backup",MAX_BYTES=3_000_000;
   const RESET_ID='aura-99-reset-20261113-02';
-  const allowedTabs=new Set(["home","events","champions","magia","squad","play","store","market","sbc","objectives","club","flashback","muralla","barcelona","evolutions","backup"]);
+  const allowedTabs=new Set(["home","events","champions","magia","squad","play","store","market","sbc","objectives","club","flashback","muralla","barcelona","evolutions","backup","season"]);
   const formations=new Set(["4-3-3","4-4-2","4-2-3-1","4-3-2-1","4-1-2-1-2","3-5-2","5-3-2","4-5-1"]);
   const array=a=>Array.isArray(a);
   const integer=n=>Number.isSafeInteger(n)&&n>=0;

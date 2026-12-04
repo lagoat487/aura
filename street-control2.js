@@ -1,14 +1,16 @@
-/* AURA Calle: original 3v3 arcade football with walls, keyboard and touch. */
+/* AURA Calle: small-sided arcade football with walls, keyboard and touch. */
 (function(root,factory){const api=factory(typeof module==="object"&&module.exports?require("./provision-gameplay"):root.AuraProVision);if(typeof module==="object"&&module.exports)module.exports=api;else root.AuraStreet=api;})(typeof globalThis!=="undefined"?globalThis:this,function(PVF){
   "use strict";
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+  const shapes={3:[[30,-14],[12,0],[12,14]],5:[[34,0],[21,-16],[21,16],[10,-9],[10,9]]};
   function reset(g,side=0){
-    g.players.forEach((p,i)=>{p.x=(p.team===0?-1:1)*(i%3===0?30:12);p.z=(i%3-1)*14;p.cooldown=.3;p.skillTime=0;p.skillCooldown=0;p.closeControl=false;p.vx=p.vz=0;p.sprinting=false;p.faceX=p.team===0?1:-1;p.faceZ=0;});
-    g.controlled=1;const owner=side*3+1;g.players[owner].x=side===0?-1:1;g.players[owner].z=0;g.ball={x:g.players[owner].x,z:0,vx:0,vz:0,owner};g.wait=1;
+    g.players.forEach((p,i)=>{const [x,z]=g.shape[i%g.size];p.x=(p.team===0?-1:1)*x;p.z=z;p.cooldown=.3;p.skillTime=0;p.skillCooldown=0;p.closeControl=false;p.vx=p.vz=0;p.sprinting=false;p.faceX=p.team===0?1:-1;p.faceZ=0;});
+    g.controlled=1;const owner=side*g.size+1;g.players[owner].x=side===0?-1:1;g.players[owner].z=0;g.ball={x:g.players[owner].x,z:0,vx:0,vz:0,owner};g.wait=1;
   }
   function create(home,away,options={}){
-    if(home.length!==3||away.length!==3)throw Error("La calle necesita tres jugadores por equipo.");
-    const g={gameplay:"provision",players:[home,away].flatMap((ps,team)=>ps.map((p,i)=>({...p,team,index:team*3+i,x:0,z:0,vx:0,vz:0,stamina:100,cooldown:0,skillTime:0,skillCooldown:0}))),score:[0,0],seconds:[60,120,180].includes(options.seconds)?options.seconds:120,
+    const size=home.length,shape=shapes[size];
+    if(!shape||away.length!==size)throw Error("La calle necesita tres o cinco jugadores por equipo.");
+    const g={gameplay:"provision",size,shape,players:[home,away].flatMap((ps,team)=>ps.map((p,i)=>({...p,team,index:team*size+i,x:0,z:0,vx:0,vz:0,stamina:100,cooldown:0,skillTime:0,skillCooldown:0}))),score:[0,0],seconds:[60,120,180].includes(options.seconds)?options.seconds:120,
       goalLimit:[3,5,7].includes(options.goalLimit)?options.goalLimit:5,
       elapsed:0,controlled:1,done:false,paused:false,
       stats:[{shots:0,passes:0,tackles:0,goals:0,possession:0},{shots:0,passes:0,tackles:0,goals:0,possession:0}],
@@ -80,11 +82,12 @@
       }
       else {
         const own=owner?.team===p.team,d=p.team===0?1:-1;
-        let tx=own?(p.index%3===0?-d*30:d*clamp(b.x*d+10,0,38)):-d*clamp(12+b.x*-d*.3,5,35),tz=(p.index%3-1)*14;
+        const role=p.index%g.size;
+        let tx=own?(role===0?-d*30:d*clamp(b.x*d+10,0,38)):-d*clamp(12+b.x*-d*.3,5,35),tz=g.shape[role][1];
         if(p===owner){tx=45*d;tz=clamp(p.z*.6,-3,3);
           if(p.cooldown<=0&&p.team===1&&p.x<-20){const x=-46-p.x,z=-p.z,len=Math.hypot(x,z);const shot=PVF.shot(p,.7);b.vx=x/len*shot.speed;b.vz=z/len*shot.speed;b.owner=null;p.cooldown=.7;g.stats[1].shots++;}
         }else if(!own&&p===chasers[p.team]){tx=b.x+b.vx*.16;tz=b.z+b.vz*.16;}
-        else if(own&&p.index%3!==0){
+        else if(own&&role!==0){
           const wing=p.z<0?-1:1;
           tx=d*clamp(b.x*d+7,0,38);tz=wing*clamp(12+Math.abs(b.z)*.35,12,21);
         }else if(!own){
@@ -142,7 +145,12 @@
     if(live)return;const scheme=options.controls||(typeof AuraArena!=="undefined"?AuraArena.settings.controls:"provision");const g=create(home,away,options),node=document.createElement("section");node.className="street-overlay";node.setAttribute("role","dialog");node.setAttribute("aria-modal","true");node.setAttribute("aria-label","AURA Calle, fútbol 3 contra 3");node.tabIndex=-1;
     node.innerHTML='<header><div><span class="eyebrow">AURA CALLE / 3 CONTRA 3</span><h2>DOMINA LA CALLE.</h2></div><div class="street-score" role="status"></div><button class="btn" data-street="pause">Pausa</button><button class="btn" data-street="close" aria-label="Volver al menú">Salir ✕</button></header><div class="street-stage"><canvas aria-label="Cancha de fútbol callejero"></canvas><div class="street-status"></div></div><section class="street-finish" hidden role="region" aria-label="Resultados del partido Calle"></section><div class="street-guide"><span>WASD / Flechas · mover</span><span>'+(scheme==="classic"?"J · tirar / K · pasar":"K · mantener y soltar para tirar / Espacio · pase o presión")+'</span><span>E · cambiar</span><span>Espacio · entrada</span><span>Shift / SPRINT · mantener para correr</span><span>Z / CONTROL · llevar corto · R / REGATE + dirección</span><span>P · pausa</span><span>Primero a '+g.goalLimit+' goles o '+Math.round(g.seconds/60)+' minuto(s)</span></div><div class="street-touch"><div class="street-dpad"><button data-move="up" aria-label="Mover arriba">↑</button><button data-move="left" aria-label="Mover izquierda">←</button><button data-move="down" aria-label="Mover abajo">↓</button><button data-move="right" aria-label="Mover derecha">→</button></div><div><button data-action-street="switch">CAMBIO</button><button data-action-street="pass">PASE</button><button data-action-street="skill">REGATE</button><button data-move="closeControl">CONTROL</button><button data-action-street="tackle">ENTRADA</button><button data-action-street="shoot">TIRO</button><button data-move="sprint" aria-label="Sprint: mantener pulsado">SPRINT</button></div></div>';
     if(options.homeName&&options.awayName)node.querySelector('h2').textContent=options.homeName+' vs '+options.awayName;
-    document.body.appendChild(node);document.body.classList.add("in-match");AuraEvolution.stopPreview();AuraTourUI.audio.suspend();
+    const count=g.size+' contra '+g.size;
+    node.setAttribute('aria-label',(options.brand||'AURA Calle')+', fútbol '+count);
+    node.querySelector('header .eyebrow').textContent=(options.brand||'AURA CALLE')+' / '+count.toUpperCase();
+    document.body.appendChild(node);document.body.classList.add("in-match");
+    if(typeof AuraEvolution!=='undefined')AuraEvolution.stopPreview();
+    if(typeof AuraTourUI!=='undefined')AuraTourUI.audio.suspend();
     const canvas=node.querySelector("canvas"),ctx=canvas.getContext("2d"),keys=new Set(),touch=new Set(),previous=document.activeElement,finishPanel=node.querySelector(".street-finish");
     const court=document.createElement("canvas"),surface=court.getContext("2d");
     const scoreLabel=node.querySelector(".street-score"),statusLabel=node.querySelector(".street-status");
@@ -153,7 +161,7 @@
     function beginCharge(source="keyboard"){if(charging===null&&g.ball.owner===g.controlled){charging=clock();chargeOwner=g.controlled;chargeSource=source;}}
     function releaseCharge(source="keyboard"){if(chargeSource!==source)return;const start=charging;charging=null;if(start!==null&&g.ball.owner===chargeOwner)action(g,"shoot",{...axes(),power:Math.min(1,(clock()-start)/950+.2)});}
     const axes=()=>({x:padX+Number(keys.has("d")||keys.has("arrowright")||touch.has("right"))-Number(keys.has("a")||keys.has("arrowleft")||touch.has("left")),z:padZ+Number(keys.has("s")||keys.has("arrowdown")||touch.has("down"))-Number(keys.has("w")||keys.has("arrowup")||touch.has("up")),sprint:keys.has("shift")||touch.has("sprint")||padSprint,closeControl:keys.has("z")||touch.has("closeControl")||padControl,pressure:padPressure||(scheme==="provision"&&keys.has(" ")&&!PVF.attacking(g))});
-    function close(){cancelAnimationFrame(raf);window.removeEventListener("keydown",down,true);window.removeEventListener("keyup",up,true);window.removeEventListener("blur",blur);node.remove();document.body.classList.remove("in-match");live=null;AuraTourUI.audio.resume();previous?.focus?.();}
+    function close(){cancelAnimationFrame(raf);window.removeEventListener("keydown",down,true);window.removeEventListener("keyup",up,true);window.removeEventListener("blur",blur);node.remove();document.body.classList.remove("in-match");live=null;if(typeof AuraTourUI!=='undefined')AuraTourUI.audio.resume();options.onClose?.();previous?.focus?.();}
     function pause(){g.paused=!g.paused;keys.clear();touch.clear();charging=null;padSprint=padPressure=false;for(const p of g.players)p.vx=p.vz=0;}
     function down(e){
       if(e.ctrlKey||e.metaKey||e.altKey)return;
@@ -207,7 +215,7 @@
           ctx.fillStyle="#080c1e";ctx.fillRect(p.x-2.25,p.z-3.55,4.5,.52);
           ctx.fillStyle=color;ctx.fillRect(p.x-2.25,p.z-3.55,4.5*p.stamina/100,.52);
         }
-        ctx.fillStyle="#142135";ctx.font="bold 1.9px Arial";ctx.fillText(p.index%3+1,p.x,p.z+.65);
+        ctx.fillStyle="#142135";ctx.font="bold 1.9px Arial";ctx.fillText(p.index%g.size+1,p.x,p.z+.65);
         ctx.fillStyle="#fff";ctx.font="1.7px Arial";ctx.fillText(p.name.slice(p.name.lastIndexOf(" ")+1),p.x,p.z+4.2);
       }
       ctx.fillStyle="#fff";ctx.shadowColor="#fff";ctx.shadowBlur=5;
