@@ -4,6 +4,8 @@
   const FIELD={length:105,width:68,goal:7.32,height:2.44};
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
   const dist=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+  const distanceSquared=(a,b)=>(a.x-b.x)**2+(a.z-b.z)**2;
+  const markAssignments=new WeakMap();
   const SHAPE=[["POR",-48,0],["LI",-30,-24],["DFC",-35,-9],["DFC",-35,9],["LD",-30,24],["MCD",-12,0],["MC",-4,-14],["MC",-4,14],["EI",17,-23],["DC",23,0],["ED",17,23]];
   function random(seed){let s=seed>>>0;return()=>{s=(Math.imul(1664525,s)+1013904223)>>>0;return s/4294967296;};}
   // Independent match statistics per identity, including players substituted off.
@@ -64,7 +66,7 @@
   function animate(p,kind,duration){p.action=kind;p.actionTime=p.actionDuration=duration;}
   function event(game,type,text,extra={}){const e={type,text,at:game.elapsed,minute:Math.min(90,Math.floor(game.elapsed/game.seconds*90)),...extra};game.events.push(e);if(game.events.length>80)game.events.shift();return e;}
   function reset(game,kicking){
-    game.restart=null;game.directDelivery=null;game.defensiveRoles=null;game.inputBuffer=[null,null];
+    game.restart=null;game.directDelivery=null;game.defensiveRoles=null;game.inputBuffer=[null,null];markAssignments.delete(game);
     for(const p of game.players){const d=direction(game,p.team);p.x=p.sentOff?(p.team===0?-75:75):p.baseX*d;p.z=p.sentOff?0:p.baseZ*d;p.vx=p.vz=0;p.faceX=d;p.faceZ=0;p.cooldown=.3;p.skillTime=0;p.skillCooldown=0;p.sprinting=false;p.closeControl=false;p.slideTime=0;p.action=null;p.actionTime=0;}
     const taker=game.players.find(p=>p.team===kicking&&p.index===9&&!p.sentOff)||game.players.find(p=>p.team===kicking&&p.index!==0&&!p.sentOff),support=game.players.find(p=>p.team===kicking&&p.index===7&&!p.sentOff)||taker;
     if(!taker)throw Error("No hay sacador disponible.");taker.x=-direction(game,kicking)*1.4;taker.z=0;if(support!==taker){support.x=-direction(game,kicking)*5;support.z=6;}
@@ -73,7 +75,7 @@
   }
   function nearest(game,team,point=game.ball,excludeKeeper=true){
     let best=null,bestD=Infinity;
-    game.players.forEach((p,i)=>{if(p.team!==team||p.sentOff||(excludeKeeper&&p.index===0))return;const d=dist(p,point);if(d<bestD){bestD=d;best=i;}});return best;
+    game.players.forEach((p,i)=>{if(p.team!==team||p.sentOff||(excludeKeeper&&p.index===0))return;const d=distanceSquared(p,point);if(d<bestD){bestD=d;best=i;}});return best;
   }
   function ownBall(game,index){
     const p=game.players[index],b=game.ball;
@@ -125,13 +127,18 @@
     const d=direction(game,p.team);let aimX=Number(input.x)||0,aimZ=Number(input.z)||0;
     if(Math.hypot(aimX,aimZ)<.1){aimX=p.faceX||d;aimZ=p.faceZ||0;}
     const aimLen=Math.hypot(aimX,aimZ)||1;
-    const alignment=q=>((q.x-p.x)*aimX+(q.z-p.z)*aimZ)/((dist(p,q)||1)*aimLen);
     let target=receiver;
     if(!target){
-      const candidates=game.players.filter(q=>q.team===p.team&&!q.sentOff&&q!==p&&dist(p,q)>3&&dist(p,q)<(lob?72:49)&&(q.index!==0||(!through&&alignment(q)>.6)));
-      const score=q=>alignment(q)*25-dist(p,q)*.12-laneRisk(game,p,q)*1.4+(through?(q.x-p.x)*d*.15:0);
-      candidates.sort((a,b)=>score(b)-score(a));
-      target=candidates[0];
+      let best=-Infinity;
+      for(const q of game.players){
+        if(q.team!==p.team||q.sentOff||q===p)continue;
+        const range=dist(p,q);
+        if(range<=3||range>=(lob?72:49))continue;
+        const alignment=((q.x-p.x)*aimX+(q.z-p.z)*aimZ)/(range*aimLen);
+        if(q.index===0&&(through||alignment<=.6))continue;
+        const score=alignment*25-range*.12-laneRisk(game,p,q)*1.4+(through?(q.x-p.x)*d*.15:0);
+        if(score>best){best=score;target=q;}
+      }
     }
     if(!target)return false;
     const r=dist(p,target),lead=through?clamp(4+r*.12,4,8):0,delivery=PVF.pass(p,Number.isFinite(input.power)?input.power:through?.8:.6,r,lob),flight=clamp(r/delivery.speed,.15,2);
@@ -409,30 +416,40 @@
     }
     return true;
   }
-  // Assign distinct receivers to un-controlled defenders; keep the chaser free.
+  // Keep nearby marks consistent across adjacent frames, with the chaser free.
   function defensiveMarks(game,chasers){
-    const marks=Array(game.players.length).fill(null),owner=game.ball.owner===null?null:game.players[game.ball.owner];
-    if(!owner)return marks;
-    for(let team=0;team<2;team++){
-      if(owner.team===team)continue;
-      const d=direction(game,team),pairs=[],takenDef=new Set(),takenRun=new Set();
-      const defenders=game.players.map((p,i)=>({p,i})).filter(({p,i})=>
-        p.team===team&&!p.sentOff&&p.index!==0&&p.baseX<8&&i!==chasers[team]&&
-        i!==game.controlled&&!(game.localTwoPlayer&&i===game.awayControlled));
-      const runners=game.players.map((p,i)=>({p,i})).filter(({p})=>
-        p.team!==team&&!p.sentOff&&p.index!==0&&p!==owner&&p.x*d<21);
-      for(const {p,i} of defenders)for(const {p:q,i:j} of runners){
-        const gap=dist(p,q),limit=team===1&&game.aiTactic==="compact"?25:19;
-        if(gap>limit)continue;
+    const ownerIndex=game.ball.owner,owner=game.players[ownerIndex];
+    const previous=markAssignments.get(game);
+    if(previous&&previous.owner===ownerIndex&&previous.half===game.half&&previous.until>game.elapsed&&
+      previous.chaser===chasers[previous.team]&&previous.controlled===game.controlled&&
+      previous.away===game.awayControlled&&previous.tactic===game.aiTactic&&
+      previous.marks.every((j,i)=>j===null||(!game.players[i].sentOff&&!game.players[j].sentOff)))return previous.marks;
+
+    const marks=Array(game.players.length).fill(null),team=owner?1-owner.team:-1;
+    if(owner){
+      const d=direction(game,team),pairs=[],defenders=[],runners=[];
+      for(const [i,p] of game.players.entries()){
+        if(p.sentOff||p.index===0||p===owner)continue;
+        if(p.team!==team){if(p.x*d<21)runners.push(i);continue;}
+        if(p.baseX<8&&i!==chasers[team]&&i!==game.controlled&&!(game.localTwoPlayer&&i===game.awayControlled))defenders.push(i);
+      }
+      const limit=team===1&&game.aiTactic==="compact"?25:19;
+      for(const i of defenders)for(const j of runners){
+        const p=game.players[i],q=game.players[j],gap=distanceSquared(p,q);
+        if(gap>limit*limit)continue;
         const danger=clamp((18-q.x*d)/48,0,1);
-        pairs.push({i,j,score:gap-danger*4+Math.abs(p.z-q.z)*.06});
+        const continuity=previous?.owner===ownerIndex&&previous.half===game.half&&previous.marks[i]===j?1.6:0;
+        pairs.push({i,j,score:Math.sqrt(gap)-danger*4+Math.abs(p.z-q.z)*.06-continuity});
       }
       pairs.sort((a,b)=>a.score-b.score||a.i-b.i||a.j-b.j);
+      const marked=new Set();
       for(const {i,j} of pairs){
-        if(takenDef.has(i)||takenRun.has(j))continue;
-        takenDef.add(i);takenRun.add(j);marks[i]=j;
+        if(marks[i]!==null||marked.has(j))continue;
+        marks[i]=j;marked.add(j);
       }
     }
+    markAssignments.set(game,{owner:ownerIndex,half:game.half,until:game.elapsed+.20,team,chaser:chasers[team],
+      controlled:game.controlled,away:game.awayControlled,tactic:game.aiTactic,marks});
     return marks;
   }
   // Favour safe forward passing lanes and avoid offside receivers.
@@ -531,8 +548,12 @@
       const advance=attacking?clamp(b.x*d*.35+9,0,23):clamp(b.x*d*.25,-15,8);
       tx=clamp((p.baseX+advance)*d,-47,46);tz=p.baseZ*d+b.z*.16;
       if(attacking&&p.baseX>10){
-        const opponent=game.players.filter(q=>q.team!==p.team&&!q.sentOff&&q.index!==0);
-        const nearDef=opponent.filter(q=>Math.abs(q.x-p.x)<13).sort((a,b)=>dist(a,p)-dist(b,p))[0];
+        let nearDef=null,nearestGap=Infinity;
+        for(const q of game.players){
+          if(q.team===p.team||q.sentOff||q.index===0||Math.abs(q.x-p.x)>=13)continue;
+          const gap=distanceSquared(p,q);
+          if(gap<nearestGap){nearestGap=gap;nearDef=q;}
+        }
         const offset=p.role==="DC"?14:9;
         const overlap=nearDef?(p.z-nearDef.z>=0?1:-1)*Math.min(6,Math.max(0,7-Math.abs(p.z-nearDef.z))):0;
         tx=clamp((b.x*d+offset)*d,-46,46);
@@ -742,8 +763,11 @@
     }
     // Soft collisions keep the ball carrier visible and prevent stacked players.
     for(let i=0;i<game.players.length;i++)for(let j=i+1;j<game.players.length;j++){
-      const a=game.players[i],c=game.players[j],dx=a.x-c.x,dz=a.z-c.z,len=Math.hypot(dx,dz);
-      if(!a.sentOff&&!c.sentOff&&len>.01&&len<.72){const push=(.72-len)*.3;a.x+=dx/len*push;a.z+=dz/len*push;c.x-=dx/len*push;c.z-=dz/len*push;}
+      const a=game.players[i],c=game.players[j],dx=a.x-c.x,dz=a.z-c.z,gap=dx*dx+dz*dz;
+      if(!a.sentOff&&!c.sentOff&&gap>.0001&&gap<.72*.72){
+        const distance=Math.sqrt(gap),push=(.72-distance)*.3/distance;
+        a.x+=dx*push;a.z+=dz*push;c.x-=dx*push;c.z-=dz*push;
+      }
     }
     ballStep(game,dt,keeperStarts);
     for(let team=0;team<2;team++){

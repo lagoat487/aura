@@ -1,6 +1,6 @@
 import * as THREE from './vendor/three.module.min.js';
-import { FootballSimulation, FIELD, canEnterSlot } from './football.js?v=27-fluido';
-import { VisionFrame } from './vision-adapter.js';
+import { FootballSimulation, FIELD, canEnterSlot } from './football.js?v=27-fluido-seguimiento';
+import { VisionFrame } from './vision-adapter.js?v=27-seguimiento';
 
 const $=q=>document.querySelector(q),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const escapeText=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -248,7 +248,23 @@ export class SoccerMatch {
     const minutes=Math.floor(this.sim.virtualMinute),secs=Math.floor((this.sim.virtualMinute-minutes)*60);$('#match-clock').textContent=`${String(minutes).padStart(2,'0')}:${String(secs).padStart(2,'0')}`;$('#half-label').textContent=this.sim.half===1?'1.ª PARTE':'2.ª PARTE';
     $('#controlled-name').textContent=controlled.name;$('#controlled-number').textContent=controlled.index+1;$('#stamina-bar').style.width=(controlled.stamina*100)+'%';$('.attack-indicator').innerHTML=`ATACAS HACIA LA ${this.sim.attack===1?'DERECHA <span>→</span>':'IZQUIERDA <span>←</span>'}`;this.drawMinimap();return true;
   }
-  drawMinimap(){const c=$('#minimap'),ctx=c.getContext('2d'),w=c.width,h=c.height,px=x=>(x+55)/110*w,pz=z=>(z+36)/72*h;ctx.clearRect(0,0,w,h);ctx.strokeStyle='#c4e1cf66';ctx.lineWidth=1;ctx.strokeRect(px(-52.5),pz(-34),105/110*w,68/72*h);ctx.beginPath();ctx.moveTo(w/2,3);ctx.lineTo(w/2,h-3);ctx.stroke();ctx.beginPath();ctx.ellipse(w/2,h/2,w*9.15/110,h*9.15/72,0,0,Math.PI*2);ctx.stroke();for(const p of this.sim.players){ctx.fillStyle=p===this.sim.selected?'#fff':p.team===0?'#c5ff49':'#71b4ed';ctx.beginPath();ctx.arc(px(p.x),pz(p.z),p===this.sim.selected?3.3:2.1,0,Math.PI*2);ctx.fill();}ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(px(this.sim.ball.x),pz(this.sim.ball.z),2,0,Math.PI*2);ctx.fill();}
+  drawMinimap(){
+    const c=$('#minimap'),ctx=c.getContext('2d'),w=c.width,h=c.height;
+    const px=x=>(x+55)/110*w,pz=z=>(z+36)/72*h;
+    ctx.clearRect(0,0,w,h);ctx.strokeStyle='#c4e1cf66';ctx.lineWidth=1;
+    ctx.strokeRect(px(-52.5),pz(-34),105/110*w,68/72*h);
+    ctx.beginPath();ctx.moveTo(w/2,3);ctx.lineTo(w/2,h-3);ctx.stroke();
+    ctx.beginPath();ctx.ellipse(w/2,h/2,w*9.15/110,h*9.15/72,0,0,Math.PI*2);ctx.stroke();
+    this.sim.players.forEach((p,i)=>{
+      const x=px(p.x),y=pz(p.z),selected=p===this.sim.selected;
+      ctx.fillStyle=selected?'#fff':p.team===0?'#c5ff49':'#71b4ed';
+      ctx.beginPath();ctx.arc(x,y,selected?3.3:2.1,0,Math.PI*2);ctx.fill();
+      if(p.team===0&&this.sim.receiving?.index===i){
+        ctx.strokeStyle='#ffda86';ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(x,y,4.65,0,Math.PI*2);ctx.stroke();
+      }
+    });
+    ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(px(this.sim.ball.x),pz(this.sim.ball.z),2,0,Math.PI*2);ctx.fill();
+  }
   pause(){if(this.sim.finished||this.disposed||this.renderFailed)return;this.inspect=false;this.sim.paused=true;this.keys.clear();this.touchSprint=false;$('#match-overlay').hidden=false;$('#match-overlay').innerHTML=`<div class="match-modal"><h2>Partido en pausa</h2><p>WASD para moverte · E/J pase · Espacio/K tiro · L pase alto · Q cambiar. Con mando usa ✕ para pasar, □ para tirar y Options para pausar.</p><button class="btn primary" data-match="resume">SEGUIR JUGANDO</button><button class="btn secondary" data-match="substitutions" ${this.bench.length&&!this.renderFailed?'':'disabled'}>CAMBIOS · ${3-this.sim.substitutions.length}/3</button><button class="btn secondary" data-match="inspect">VER JUGADOR EN PRIMER PLANO</button><button class="btn secondary" data-match="abandon">ABANDONAR PARTIDO</button></div>`;}
   showSubstitutions(message=''){
     const remaining=3-this.sim.substitutions.length;

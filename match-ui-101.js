@@ -58,7 +58,7 @@ const AuraArena=(()=>{
         if(el&&Object.hasOwn(values,key))el.value=String(values[key]);
       }
       const status=document.getElementById("arena-preset-status");
-      if(status)status.textContent=values.quality==="fluid"?"Cámara Pro Live y resolución adaptable para mantener el partido fluido.":values.camera==="stadium"?"Arena Next: cámara Pro Live más cercana. Movimiento y apuntado según la pantalla; usa el radar para ver los apoyos.":values.camera==="immersive"?"Cámara a ras de campo. Movimiento según la pantalla; pulsa C para cambiar la vista.":"Perfil seleccionado. Confirma con Entrar al estadio.";
+      if(status)status.textContent=values.quality==="fluid"?"Resolución y detalle adaptables. La cámara Pro Live abre el plano durante los pases largos.":values.camera==="stadium"?"Arena Next: cámara Pro Live más cercana. Movimiento y apuntado según la pantalla; usa el radar para ver los apoyos.":values.camera==="immersive"?"Cámara a ras de campo. Movimiento según la pantalla; pulsa C para cambiar la vista.":"Perfil seleccionado. Confirma con Entrar al estadio.";
     });
     document.getElementById("arena-kickoff").onclick=()=>{
       settings.seconds=Number(document.getElementById("arena-duration").value);settings.difficulty=Number(document.getElementById("arena-difficulty").value);settings.stadium=document.getElementById("arena-stadium").value;settings.weather=document.getElementById("arena-weather").value;settings.quality=document.getElementById("arena-quality").value;settings.camera=document.getElementById("arena-camera").value;if(allowsLocal(options))
@@ -357,7 +357,17 @@ const AuraArena=(()=>{
       const ev=game.events.at(-1);if(ev&&ev!==s.lastEvent){s.lastEvent=ev;find("arena-comment").textContent=ev.text;if(['goal','shot','woodwork','save'].includes(ev.type))sound(ev.type);}
       if(s.charging!==null)find("arena-power").querySelector("i").style.width=Math.min(100,(now-s.charging)/9.6+20)+"%";
       radarCtx.clearRect(0,0,180,115);radarCtx.fillStyle="#101d309c";radarCtx.fillRect(0,0,180,115);radarCtx.strokeStyle="#c1d8e654";radarCtx.lineWidth=1;radarCtx.strokeRect(5,5,170,105);radarCtx.beginPath();radarCtx.moveTo(90,5);radarCtx.lineTo(90,110);radarCtx.arc(90,57.5,13,0,Math.PI*2);radarCtx.stroke();
-      game.players.forEach((q,i)=>{if(q.sentOff)return;radarCtx.fillStyle=i===game.controlled?"#45e5e5":q.team===0?"#9addf2":"#f0eee6";radarCtx.beginPath();radarCtx.arc(90+q.x*1.56,57.5+q.z*1.5,i===game.controlled?3:2,0,Math.PI*2);radarCtx.fill();});radarCtx.fillStyle="white";radarCtx.beginPath();radarCtx.arc(90+game.ball.x*1.56,57.5+game.ball.z*1.5,2.3,0,Math.PI*2);radarCtx.fill();
+      game.players.forEach((q,i)=>{
+        if(q.sentOff)return;
+        const x=90+q.x*1.56,y=57.5+q.z*1.5;
+        radarCtx.fillStyle=i===game.controlled?"#45e5e5":q.team===0?"#9addf2":"#f0eee6";
+        radarCtx.beginPath();radarCtx.arc(x,y,i===game.controlled?3:2,0,Math.PI*2);radarCtx.fill();
+        if(game.ball.owner===null&&game.passTarget===i&&(q.team===0||game.localTwoPlayer)){
+          radarCtx.strokeStyle="#ffda86";radarCtx.lineWidth=1.3;
+          radarCtx.beginPath();radarCtx.arc(x,y,4.3,0,Math.PI*2);radarCtx.stroke();
+        }
+      });
+      radarCtx.fillStyle="white";radarCtx.beginPath();radarCtx.arc(90+game.ball.x*1.56,57.5+game.ball.z*1.5,2.3,0,Math.PI*2);radarCtx.fill();
     }
     function frame(now){
       if(s.disposed)return;const dt=s.last?Math.min(.15,(now-s.last)/1000):0;s.last=now;

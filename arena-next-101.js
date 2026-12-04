@@ -14,10 +14,20 @@
   }
   if(!['stadium','broadcast','tele'].includes(mode))return null;
   const ball=game?.ball||{},x=clamp(Number.isFinite(ball.x)?ball.x:0,-53,53),z=clamp(Number.isFinite(ball.z)?ball.z:0,-35,35),d=game?.half===2?-1:1;
-  const portrait=aspect<1?1.42:aspect<1.3?1.16:1,lead=clamp((ball.vx||0)*.12,-3,3);
-  if(mode==='stadium')return {position:[clamp(x-d*11.8*portrait,-61,61),9.6*portrait,clamp(z*.72+18.5*portrait,-5,41)],target:[x+d*2.5+lead,.78,z*.86-2.2],fov:51};
-  if(mode==='tele')return {position:[x*.94-d*3,12.8*portrait,z*.55+21*portrait],target:[x+lead,.8,z*.82],fov:42};
-  return {position:[x*.9-2,17*portrait,z*.48+26*portrait],target:[x+lead,.5,z*.78],fov:45};
+  const portrait=aspect<1?1.42:aspect<1.3?1.16:1;
+  const receiverId=game?.passTarget,receiver=Number.isInteger(receiverId)?game.players?.[receiverId]:null;
+  const followingPass=receiver&&!receiver.sentOff&&(ball.owner===null||ball.owner===undefined)&&
+   Number.isFinite(receiver.x)&&Number.isFinite(receiver.z);
+  const lead=clamp((ball.vx||0)*.12,-3,3);
+  const dx=followingPass?clamp((receiver.x-x)*.24,-6,6):0;
+  const dz=followingPass?clamp((receiver.z-z)*.24,-6,6):0;
+  const spread=Math.hypot(dx,dz);
+  if(mode==='stadium')return {
+   position:[clamp(x+dx*.6-d*11.8*portrait,-61,61),(9.6+spread*.29)*portrait,clamp((z+dz*.6)*.72+18.5*portrait,-5,41)],
+   target:[x+d*2.5+lead+dx,.78,(z+dz)*.86-2.2],fov:51+spread*.34
+  };
+  if(mode==='tele')return {position:[x*.94+dx*.5-d*3,(12.8+spread*.19)*portrait,z*.55+dz*.38+21*portrait],target:[x+lead+dx,.8,(z+dz)*.82],fov:42+spread*.22};
+  return {position:[x*.9+dx*.6-2,(17+spread*.19)*portrait,z*.48+dz*.42+26*portrait],target:[x+lead+dx,.5,(z+dz)*.78],fov:45+spread*.25};
  }
  function pose(player,game,base){
   const speed=base.speed,phase=base.cycle,swing=Math.sin(phase),support=Math.cos(phase);

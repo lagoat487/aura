@@ -29,7 +29,7 @@ const AuraGraphics=(()=>{
     const T=THREE,P=AuraPresentation,M=typeof AuraMaterials!=='undefined'?AuraMaterials:null,L=typeof AuraLook!=='undefined'?AuraLook:null,lighting=N?N.lighting(options.stadium,options.weather):L?L.light(options.stadium,options.weather):null,quality=options.quality||'medium',preview=!!options.preview;
     const F=typeof AuraFaces!=='undefined'?AuraFaces:null,FM=typeof AuraFaceMasks!=='undefined'?AuraFaceMasks:null;
     const low=quality==='low',ultra=quality==='ultra',fluid=quality==='fluid',high=ultra||quality==='high';
-    const shadows=!low&&!fluid;
+    const shadows=!low&&!fluid,scaleModels=fluid&&!preview;
     const raining=options.weather==='rain',day=options.stadium==='day',sunset=options.stadium==='sunset';
     const profile={pixel:ultra?2:high?1.75:low?1:1.5,texture:ultra?4096:low?1024:2048,rows:ultra?16:high?13:low?5:9,columns:ultra?172:high?150:low?76:124};
     let renderer;
@@ -46,6 +46,8 @@ const AuraGraphics=(()=>{
     renderer.domElement.setAttribute('aria-label','AURA 10.2: estadio y partido en 3D');
     container.appendChild(renderer.domElement);
     const scene=new T.Scene(),camera=new T.PerspectiveCamera(44,1,.1,440),cameraTarget=new T.Vector3();
+    const view=new T.Matrix4(),frustum=new T.Frustum(),actorBounds=new T.Sphere(new T.Vector3(),2.65);
+    const screenPosition=new T.Vector3(),labelPosition=new T.Vector3();
     scene.background=new T.Color(lighting?.sky??(raining?(day?0x758087:0x182431):day?0x9ebac8:sunset?0x59576b:0x0b1425));
     scene.fog=new T.Fog(scene.background,raining?90:155,raining?240:350);
     const textures=new Set(),geometries=new Set(),materials=new Set(),skeletons=new Set(),geometryCache=new Map(),materialCache=new Map();
@@ -384,6 +386,54 @@ const AuraGraphics=(()=>{
       buckets.forEach((b,index)=>{g.addGroup(start,b.p.length/3,index);start+=b.p.length/3;for(const key of Object.keys(out))out[key].push(...b[key]);});
       g.setAttribute('position',new T.Float32BufferAttribute(out.p,3));g.setAttribute('normal',new T.Float32BufferAttribute(out.n,3));g.setAttribute('uv',new T.Float32BufferAttribute(out.uv,2));g.setAttribute('skinIndex',new T.Uint16BufferAttribute(out.si,4));g.setAttribute('skinWeight',new T.Float32BufferAttribute(out.sw,4));return g;
     });}
+    const compactMaterial=scaleModels?new T.MeshLambertMaterial({vertexColors:true}):null;
+    if(compactMaterial)materials.add(compactMaterial);
+    function compactGeometry(kit,look){
+      const palette=[kit[0],kit[1],look.skin,look.hair,kit[2],'#252a31'];
+      return geometry('compact-player:'+palette.join('/'),()=>{
+        const columns=geometry('compact-tube',()=>new T.CylinderGeometry(1,.83,1,7,1,true));
+        const oval=geometry('compact-oval',()=>new T.SphereGeometry(1,8,6));
+        const hair=geometry('compact-hair',()=>new T.SphereGeometry(1,8,4,0,Math.PI*2,0,Math.PI*.53));
+        const positions=[],normals=[],colors=[],bones=[],weights=[],index=[];
+        const vertex=new T.Vector3(),normal=new T.Vector3();
+        function part(shape,bone,slot,x,y,z,sx,sy,sz){
+          const offset=positions.length/3,tint=new T.Color(palette[slot]),a=shape.attributes;
+          for(let v=0;v<a.position.count;v++){
+            vertex.fromBufferAttribute(a.position,v);
+            normal.fromBufferAttribute(a.normal,v);
+            normal.set(normal.x/sx,normal.y/sy,normal.z/sz).normalize();
+            positions.push(x+vertex.x*sx,y+vertex.y*sy,z+vertex.z*sz);
+            normals.push(normal.x,normal.y,normal.z);
+            colors.push(tint.r,tint.g,tint.b);bones.push(bone,0,0,0);weights.push(1,0,0,0);
+          }
+          for(const v of shape.index.array)index.push(offset+v);
+        }
+        part(columns,1,0,0,1.235,0,.238,.51,.142);
+        part(oval,2,0,0,1.42,0,.242,.105,.134);
+        part(oval,0,1,0,.98,0,.202,.105,.129);
+        part(oval,3,2,0,1.553,.017,.061,.082,.059);
+        part(oval,4,2,0,1.723,.045,.107,.137,.108);
+        part(hair,4,3,0,1.755,.031,.111,.119,.113);
+        for(const side of [-1,1]){
+          const leg=side<0?5:8,arm=side<0?11:14,x=side*.112;
+          part(columns,leg,1,x,.878,.001,.100,.245,.101);
+          part(columns,leg,2,x,.657,.020,.077,.201,.077);
+          part(columns,leg+1,0,x,.346,.028,.064,.355,.066);
+          part(oval,leg+2,5,x,.062,.079,.060,.052,.119);
+          part(oval,arm,0,side*.235,1.338,.023,.083,.146,.086);
+          part(columns,arm,2,side*.262,1.188,.023,.054,.164,.051);
+          part(columns,arm+1,2,side*.265,.983,.023,.046,.246,.046);
+        }
+        const g=new T.BufferGeometry();
+        g.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+        g.setAttribute('normal',new T.Float32BufferAttribute(normals,3));
+        g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+        g.setAttribute('skinIndex',new T.Uint16BufferAttribute(bones,4));
+        g.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
+        g.setIndex(index);
+        return g;
+      });
+    }
     function footballer(p){const root=new T.Group(),look=P.appearance(p),keeper=p.index===0,colors=keeper?keeperColors[p.team]:kits[p.team];root.name='player:'+p.id;scene.add(root);
       const cloth={bumpMap:low?null:weaveMap,bumpScale:.009,roughness:.91,vertexColors:!!anatomical};
       const club=p.team===0?options.home:options.away,shirtMap=shirtTexture(colors,club,keeper,p),shirt=material(0xffffff,{map:shirtMap,...cloth});
@@ -426,7 +476,10 @@ const AuraGraphics=(()=>{
       }
       body.castShadow=!low;body.receiveShadow=!low;body.frustumCulled=false;root.add(body);
       root.scale.set(look.build,look.height/1.88,look.build);
-      return {id:p.id,root,body,bones,skeleton,shirtMap,shirt,mask,headMaterials,headObjects:bones[4].children.filter(o=>o!==mask),yaw:Math.atan2(p.faceX,p.faceZ)};
+      const headObjects=bones[4].children.filter(o=>o!==mask);
+      const facialAndBootDetails=[...bones[4].children,...bones[7].children,...bones[10].children].filter(o=>o.isMesh);
+      return {id:p.id,root,body,bones,skeleton,shirtMap,shirt,mask,headMaterials,headObjects,facialAndBootDetails,
+        fullGeometry:body.geometry,fullMaterials:mats,look,colors,compact:false,yaw:Math.atan2(p.faceX,p.faceZ)};
     }
     let actors=[];
     function releaseActor(a){scene.remove(a.root);for(const mat of [...a.headMaterials,...(a.mask?[a.mask.material]:[])]){mat.dispose();materials.delete(mat);}a.skeleton.dispose();skeletons.delete(a.skeleton);a.shirtMap.dispose();textures.delete(a.shirtMap);a.shirt.dispose();materials.delete(a.shirt);}
@@ -492,7 +545,20 @@ const AuraGraphics=(()=>{
     function disableEffects(){if(!cinema)return false;cinema.dispose();cinema=null;return true;}
     function resize(){if(disposed)return;const w=Math.max(1,container.clientWidth),h=Math.max(1,container.clientHeight);if(N){pixelCap=N.budget(quality,w,h,globalThis.devicePixelRatio||1);const next=balance?pixelCap*balance.scale:Math.min(adaptiveRatio,pixelCap);if(next!==adaptiveRatio){adaptiveRatio=next;renderer.setPixelRatio(next);}}renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();}
     observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(resize):null;observer?.observe(container);resize();
-    function render(game,cam=lastCamera,now=0){if(disposed)return;lastCamera=cam;const frameMs=lastTime===null?16.7:Math.max(0,now-lastTime),dt=Math.min(.1,frameMs/1000);optimizeResolution(frameMs);
+    function render(game,cam=lastCamera,now=0){
+      if(disposed)return;
+      const frameMs=lastTime===null?16.7:Math.max(0,now-lastTime),dt=Math.min(.1,frameMs/1000);
+      optimizeResolution(frameMs);
+      const desired=P.cameraFrame(game,cam,camera.aspect,preview);
+      const portraitCut=cam!==lastCamera&&(cam==='portrait'||lastCamera==='portrait');
+      cameraState=P.smoothCamera(portraitCut?null:cameraState,desired,dt);
+      camera.position.fromArray(cameraState.position);camera.lookAt(cameraTarget.fromArray(cameraState.target));
+      if(Math.abs(camera.fov-cameraState.fov)>.01){camera.fov=cameraState.fov;camera.updateProjectionMatrix();}
+      camera.updateMatrixWorld();
+      if(scaleModels)frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      lastTime=now;lastCamera=cam;
+      const projectedHeight=container.clientHeight/Math.tan(camera.fov*Math.PI/360);
+      const headingBlend=1-Math.exp(-dt*14);
       if(game){
         const sx=Math.max(-48,Math.min(48,game.ball.x)),sz=Math.max(-29,Math.min(29,game.ball.z));
         const snap=2*shadowReach/(ultra?3072:high?2048:1024),tx=Math.round(sx/snap)*snap,tz=Math.round(sz/snap)*snap;
@@ -500,22 +566,47 @@ const AuraGraphics=(()=>{
         if(!actors.length)actors=game.players.map(footballer);
         actorShadows.count=game.players.length;
         game.players.forEach((p,i)=>{if(actors[i].id!==p.id){releaseActor(actors[i]);actors[i]=footballer(p);}
-          const a=actors[i],basePose=P.pose(p,game),pose=N?N.pose(p,game,basePose):basePose,b=a.bones,angle=Math.atan2(p.faceX,p.faceZ);a.yaw+=Math.atan2(Math.sin(angle-a.yaw),Math.cos(angle-a.yaw))*(1-Math.exp(-dt*14));
-          a.root.position.set(p.x,pose.jump+pose.saveLift-pose.crouch,p.z);a.root.rotation.set(0,a.yaw,pose.dive*1.12);a.root.visible=!p.sentOff&&(cam!=='portrait'||i===game.controlled);
-          b[0].rotation.y=pose.hipTwist;b[2].rotation.y=pose.chestTwist;b[4].rotation.y=pose.headYaw;b[1].scale.y=1+pose.breath;
-          if(a.mask){const vx=camera.position.x-p.x,vz=camera.position.z-p.z,front=(vx*Math.sin(a.yaw+b[4].rotation.y)+vz*Math.cos(a.yaw+b[4].rotation.y))/(Math.hypot(vx,vz)||1);
-            const alpha=FM.alpha(front,a.mask.userData.entry.ready);
-            a.mask.material.visible=alpha>0;a.mask.material.opacity=alpha;
-            for(const mat of a.headMaterials){mat.opacity=1-alpha;mat.visible=alpha<1;mat.depthWrite=alpha===0;}
-            for(const object of a.headObjects)object.visible=alpha<.98;
+          const a=actors[i],selected=i===game.controlled||(game.localTwoPlayer&&i===game.awayControlled);
+          a.root.visible=!p.sentOff&&(cam!=='portrait'||i===game.controlled);
+          if(scaleModels&&a.root.visible){
+            actorBounds.center.set(p.x,1.1,p.z);
+            a.root.visible=frustum.intersectsSphere(actorBounds);
           }
-          b[1].rotation.x=pose.lean-pose.kick*.13+pose.crouch*.30;b[2].rotation.z=pose.turn*.10*(p.faceZ>=0?1:-1);
-          b[5].rotation.x=pose.stride-pose.kick*1.25-pose.tackle*.8-pose.crouch*.6;b[8].rotation.x=-pose.stride-pose.crouch*.6;
-          b[6].rotation.x=pose.kneeLeft+pose.kick*.4+pose.crouch;b[9].rotation.x=pose.kneeRight+pose.crouch;
-          b[7].rotation.x=-b[6].rotation.x*.26;b[10].rotation.x=-b[9].rotation.x*.26;
-          for(let side=0;side<2;side++){const sign=side===0?-1:1,index=side===0?11:14;b[index].rotation.x=(side===0?-pose.stride:pose.stride)*.65-pose.highSave*1.4-pose.control*.14;
-            b[index].rotation.z=sign*(.13+pose.celebrate*2.4+pose.save*.8+(p.index===0?.15:0)+pose.turn*.16);b[index+1].rotation.x=-.25-pose.speed*.5;}
-          dummy.position.set(p.x,.038,p.z);dummy.rotation.set(-Math.PI/2,0,0);const size=p.sentOff?0:Math.max(.3,1-pose.jump);dummy.scale.set(size,size*.7,1);dummy.updateMatrix();actorShadows.setMatrixAt(i,dummy.matrix);
+          let shadowSize=0;
+          if(a.root.visible){
+            if(scaleModels){
+              const depth=-screenPosition.copy(actorBounds.center).applyMatrix4(camera.matrixWorldInverse).z;
+              // Keep the controlled player detailed and add hysteresis near the switch.
+              const cutoff=(a.compact?53:44)/(balance?.scale??1);
+              const compact=!selected&&cam!=='portrait'&&depth>0&&projectedHeight/depth<cutoff;
+              if(a.compact!==compact){
+                a.compact=compact;
+                a.body.geometry=compact?compactGeometry(a.colors,a.look):a.fullGeometry;
+                a.body.material=compact?compactMaterial:a.fullMaterials;
+                for(const mesh of a.facialAndBootDetails)mesh.visible=!compact;
+              }
+            }
+            const basePose=P.pose(p,game),pose=N?N.pose(p,game,basePose):basePose,b=a.bones,angle=Math.atan2(p.faceX,p.faceZ);
+            a.yaw+=Math.atan2(Math.sin(angle-a.yaw),Math.cos(angle-a.yaw))*headingBlend;
+            a.root.position.set(p.x,pose.jump+pose.saveLift-pose.crouch,p.z);
+            a.root.rotation.set(0,a.yaw,pose.dive*1.12);
+            shadowSize=Math.max(.3,1-pose.jump);
+            b[0].rotation.y=pose.hipTwist;b[2].rotation.y=pose.chestTwist;b[4].rotation.y=pose.headYaw;b[1].scale.y=1+pose.breath;
+            if(a.mask&&!a.compact){const vx=camera.position.x-p.x,vz=camera.position.z-p.z,front=(vx*Math.sin(a.yaw+b[4].rotation.y)+vz*Math.cos(a.yaw+b[4].rotation.y))/(Math.hypot(vx,vz)||1);
+              const alpha=FM.alpha(front,a.mask.userData.entry.ready);
+              a.mask.material.visible=alpha>0;a.mask.material.opacity=alpha;
+              for(const mat of a.headMaterials){mat.opacity=1-alpha;mat.visible=alpha<1;mat.depthWrite=alpha===0;}
+              for(const object of a.headObjects)object.visible=alpha<.98;
+            }
+            b[1].rotation.x=pose.lean-pose.kick*.13+pose.crouch*.30;b[2].rotation.z=pose.turn*.10*(p.faceZ>=0?1:-1);
+            b[5].rotation.x=pose.stride-pose.kick*1.25-pose.tackle*.8-pose.crouch*.6;b[8].rotation.x=-pose.stride-pose.crouch*.6;
+            b[6].rotation.x=pose.kneeLeft+pose.kick*.4+pose.crouch;b[9].rotation.x=pose.kneeRight+pose.crouch;
+            b[7].rotation.x=-b[6].rotation.x*.26;b[10].rotation.x=-b[9].rotation.x*.26;
+            for(let side=0;side<2;side++){const sign=side===0?-1:1,index=side===0?11:14;b[index].rotation.x=(side===0?-pose.stride:pose.stride)*.65-pose.highSave*1.4-pose.control*.14;
+              b[index].rotation.z=sign*(.13+pose.celebrate*2.4+pose.save*.8+(p.index===0?.15:0)+pose.turn*.16);b[index+1].rotation.x=-.25-pose.speed*.5;}
+          }
+          dummy.position.set(p.x,.038,p.z);dummy.rotation.set(-Math.PI/2,0,0);
+          dummy.scale.set(shadowSize,shadowSize*.7,1);dummy.updateMatrix();actorShadows.setMatrixAt(i,dummy.matrix);
         });actorShadows.instanceMatrix.needsUpdate=true;
         const visualTime=Number.isFinite(game.visualTime)?game.visualTime:now*.001,spinDt=lastVisualTime===null?0:Math.max(-.12,Math.min(.12,visualTime-lastVisualTime));lastVisualTime=visualTime;
         ball.position.set(game.ball.x,game.ball.y,game.ball.z);if(M){ballSpin=M.ballSpin(ballSpin,game.ball,visualTime);ball.rotation.x=ballSpin.x;ball.rotation.z=ballSpin.z;}else{ball.rotation.z-=game.ball.vx*spinDt/.18;ball.rotation.x+=game.ball.vz*spinDt/.18;}
@@ -523,12 +614,10 @@ const AuraGraphics=(()=>{
         for(const [indicator,index,enabled] of [[selection,game.controlled,true],[awaySelection,game.awayControlled,game.localTwoPlayer]]){
           const p=game.players[index];indicator.ring.visible=indicator.marker.visible=!!enabled&&!!p&&!p.sentOff;if(p){indicator.ring.position.set(p.x,.052,p.z);indicator.marker.position.set(p.x,2.26,p.z);}}
       }else {actorShadows.count=0;selection.ring.visible=selection.marker.visible=awaySelection.ring.visible=awaySelection.marker.visible=false;}
-      const desired=P.cameraFrame(game,cam,camera.aspect,preview);cameraState=P.smoothCamera(cameraState,desired,dt);camera.position.fromArray(cameraState.position);camera.lookAt(cameraTarget.fromArray(cameraState.target));
-      if(Math.abs(camera.fov-cameraState.fov)>.01){camera.fov=cameraState.fov;camera.updateProjectionMatrix();}lastTime=now;
       if(scene.fog){const distance=Math.hypot(...cameraState.position);scene.fog.near=cam==='tactical'?distance+20:(raining?90:155);scene.fog.far=cam==='tactical'?distance+160:(raining?240:350);}
       updateFlags(game?.visualTime??now*.001);cheerCrowd(N?(game?.visualTime??now*.001)*1000:now,game?.score);updateScreen(game);updateGoalNets(game);updateRain(now);updateGrass(game,cam);if(cinema)cinema.render();else renderer.render(scene,camera);
     }
-    function project(p){const v=new T.Vector3(p.x,2.2,p.z).project(camera);return {x:(v.x*.5+.5)*container.clientWidth,y:(-.5*v.y+.5)*container.clientHeight,visible:v.z>-1&&v.z<1&&Math.abs(v.x)<1&&Math.abs(v.y)<1};}
+    function project(p){const v=labelPosition.set(p.x,2.2,p.z).project(camera);return {x:(v.x*.5+.5)*container.clientWidth,y:(-.5*v.y+.5)*container.clientHeight,visible:v.z>-1&&v.z<1&&Math.abs(v.x)<1&&Math.abs(v.y)<1};}
     function dispose(){if(disposed)return;disposed=true;cinema?.dispose();faceLibrary?.dispose();maskLibrary?.dispose();observer?.disconnect();skeletons.forEach(s=>s.dispose());geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());textures.forEach(t=>t.dispose());
       scene.traverse(o=>{if(o.isInstancedMesh)o.dispose();});renderer.dispose();renderer.forceContextLoss();renderer.domElement.remove();}
     return {render,resize,dispose,disableEffects,project,mapInput:input=>P.cameraInput(input,cameraState),renderer,kits,get renderScale(){return balance?.scale??1;}};

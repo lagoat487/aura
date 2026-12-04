@@ -15,7 +15,7 @@ const AuraSoftwareGraphics=(()=>{
     const timing=typeof AuraFrameBudget!=='undefined'?AuraFrameBudget:null;
     const drawAt=timing?.gate(fluid?60:30);
     const balance=fluid?timing?.adaptiveResolution():null;
-    let scale=1,vignette=null;
+    let scale=1,vignette=null,lastCamera=null;
     const grass=document.createElement('canvas');grass.width=256;grass.height=256;const gc=grass.getContext('2d');let seed=416;
     for(let i=0;i<14000;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const x=seed%256,y=(seed>>>8)%256;gc.fillStyle=i%2?'#c5d9902c':'#1227122a';gc.fillRect(x,y,.7,1.5);}
     let nextTurf=null;if(!fluid&&N&&typeof Image==='function'){const image=new Image();image.crossOrigin='anonymous';image.onload=()=>{if(!disposed){nextTurf=image;backgroundKey='';}};image.src='./assets/textures/pitch-next-100.webp';}
@@ -257,7 +257,9 @@ const AuraSoftwareGraphics=(()=>{
         if(next!==scale){scale=next;resize();}
       }
       lastTime=now;
-      const desired=P.cameraFrame(game,cam,width/height,preview);cameraState=P.smoothCamera(cameraState,desired,dt);setCamera(cameraState.position,cameraState.target);focal=height/(2*Math.tan(cameraState.fov*Math.PI/360));
+      const desired=P.cameraFrame(game,cam,width/height,preview);
+      const portraitCut=cam!==lastCamera&&(cam==='portrait'||lastCamera==='portrait');
+      cameraState=P.smoothCamera(portraitCut?null:cameraState,desired,dt);lastCamera=cam;setCamera(cameraState.position,cameraState.target);focal=height/(2*Math.tan(cameraState.fov*Math.PI/360));
       const assetEpoch=typeof AuraHumanSprites!=='undefined'?AuraHumanSprites.assets().epoch:0;
       const key=[assetEpoch,width,height,...camera.map(n=>Math.round(n*40)),...forward.map(n=>Math.round(n*4000))].join(',');
       if(key!==backgroundKey){

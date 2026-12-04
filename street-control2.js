@@ -14,7 +14,15 @@
       stats:[{shots:0,passes:0,tackles:0,goals:0,possession:0},{shots:0,passes:0,tackles:0,goals:0,possession:0}],
       goalLog:[],difficulty:clamp(Number(options.difficulty)||1,.65,1.4)};reset(g);return g;
   }
-  function nearest(g,team){return g.players.filter(p=>p.team===team).sort((a,b)=>distance(a,g.ball)-distance(b,g.ball))[0];}
+  function nearest(g,team,except=-1){
+    let closest=null,range=Infinity;
+    for(const p of g.players){
+      if(p.team!==team||p.index===except)continue;
+      const gap=(p.x-g.ball.x)**2+(p.z-g.ball.z)**2;
+      if(gap<range){closest=p;range=gap;}
+    }
+    return closest;
+  }
   function action(g,type,input={}){
     if(g.done||g.paused||g.wait>0)return false;
     if(type==="switch"){g.controlled=nearest(g,0).index;return true;}
@@ -55,6 +63,7 @@
     g.elapsed+=dt;if(g.elapsed>=g.seconds){g.elapsed=g.seconds;g.done=true;return g;}
     const b=g.ball,owner=b.owner===null?null:g.players[b.owner];
     if(owner)g.stats[owner.team].possession+=dt;
+    const chasers=[nearest(g,0,g.controlled),nearest(g,1)];
     for(const p of g.players){
       p.cooldown=Math.max(0,p.cooldown-dt);p.skillCooldown=Math.max(0,p.skillCooldown-dt);let dx=0,dz=0;
       if(p.index===g.controlled){
@@ -70,11 +79,17 @@
         }
       }
       else {
-        const own=owner?.team===p.team,d=p.team===0?1:-1,chas=nearest(g,p.team);
+        const own=owner?.team===p.team,d=p.team===0?1:-1;
         let tx=own?(p.index%3===0?-d*30:d*clamp(b.x*d+10,0,38)):-d*clamp(12+b.x*-d*.3,5,35),tz=(p.index%3-1)*14;
         if(p===owner){tx=45*d;tz=clamp(p.z*.6,-3,3);
           if(p.cooldown<=0&&p.team===1&&p.x<-20){const x=-46-p.x,z=-p.z,len=Math.hypot(x,z);const shot=PVF.shot(p,.7);b.vx=x/len*shot.speed;b.vz=z/len*shot.speed;b.owner=null;p.cooldown=.7;g.stats[1].shots++;}
-        }else if(p===chas&&!own){tx=b.x;tz=b.z;}
+        }else if(!own&&p===chasers[p.team]){tx=b.x+b.vx*.16;tz=b.z+b.vz*.16;}
+        else if(own&&p.index%3!==0){
+          const wing=p.z<0?-1:1;
+          tx=d*clamp(b.x*d+7,0,38);tz=wing*clamp(12+Math.abs(b.z)*.35,12,21);
+        }else if(!own){
+          tx=clamp(tx-b.vx*.06,-36,36);tz=clamp(tz*.62+b.z*.42,-24,24);
+        }
         dx=tx-p.x;dz=tz-p.z;const len=Math.hypot(dx,dz);if(len>.1){dx/=len;dz/=len;}else dx=dz=0;
       }
       const len=Math.max(1,Math.hypot(dx,dz)),sprint=PVF.stamina(p,p.index===g.controlled?!!input.sprint&&!p.closeControl:!owner,dt),speed=PVF.speed(p,sprint)*(p.closeControl?.60:1)*(p.team===1?.96+.04*g.difficulty:1);

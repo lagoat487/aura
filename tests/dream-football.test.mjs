@@ -33,3 +33,25 @@ test('A full match switches ends and emits a final result exactly once',()=>{
   assert.equal(sim.half,2);assert.equal(sim.attack,-1);assert.ok(sim.finished);assert.equal(events.filter(e=>e.type==='halftime').length,1);assert.equal(events.filter(e=>e.type==='end').length,1);
   sim.update(.02);assert.equal(events.filter(e=>e.type==='end').length,1);
 });
+
+test('DREAM receivers move toward a pass and still respond to manual input',()=>{
+  function startPass(){
+    const sim=new FootballSimulation(),passer=sim.selected;
+    Object.assign(passer,{x:-8,z:0});
+    const target=sim.players[10];
+    Object.assign(target,{x:14,z:0});
+    for(const p of sim.players){
+      if(p!==passer&&p!==target)Object.assign(p,{x:p.team===0?-30:38,z:p.team===0?-23:27});
+    }
+    sim.pass(1,0);
+    assert.equal(sim.selected,target);
+    return sim;
+  }
+  const assisted=startPass(),manual=startPass();
+  assisted.update(1/60,{x:0,z:0});
+  manual.update(1/60,{x:0,z:1});
+  assert.ok(assisted.selected.x<14);
+  assert.ok(manual.selected.z>0);
+  assisted.setOwner(assisted.selected);
+  assert.equal(assisted.receiving,null);
+});

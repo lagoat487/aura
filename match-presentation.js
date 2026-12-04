@@ -84,7 +84,7 @@
     const light=a[0]*.2126+a[1]*.7152+a[2]*.0722;
     return [home,light>.6?['#20344f','#142238','#e5e9ed']:['#eeeade','#e1ddcf','#293c4b']];
   }
-  function capture(game){return {players:game.players.map(p=>({...p})),ball:{...game.ball},controlled:game.controlled,phase:game.phase,score:game.score.slice(),half:game.half,visualTime:game.visualTime||0,elapsed:game.elapsed};}
+  function capture(game){return {players:game.players.map(p=>({...p})),ball:{...game.ball},controlled:game.controlled,awayControlled:game.awayControlled,localTwoPlayer:game.localTwoPlayer,passTarget:game.passTarget,phase:game.phase,score:game.score.slice(),half:game.half,visualTime:game.visualTime||0,elapsed:game.elapsed};}
   function interpolate(a,b,alpha){
     const t=clamp(finite(alpha),0,1),mix=(x,y)=>finite(x)+(finite(y)-finite(x))*t;
     return {...a,score:a.score.slice(),visualTime:mix(a.visualTime,b.visualTime),elapsed:mix(a.elapsed,b.elapsed),ball:{...a.ball,...Object.fromEntries(['x','y','z','vx','vy','vz'].map(k=>[k,mix(a.ball[k],b.ball[k])]))},
