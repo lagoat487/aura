@@ -7,7 +7,11 @@
     const create=U.create,setTimedCoins=U.setTimedCoins;
     U.create=(...args)=>{const seed=Starter.players(args[0]);if(!seed)throw Error('El catálogo inicial todavía está cargando.');const empty={...create(seed.map(p=>({...p,overall:76})),...args.slice(1)),resetId:Save.RESET_ID,resetByCreator:Save.RESET_ID,coins:0,owned:[],duplicates:[],xi:Array(11).fill(null),lastPack:[],promoCodeUses:{'45':0,'88':0}},result=Starter.prepare(empty,args[0]);if(!result.ok)throw Error(result.error);return result.club;};
     for(const name of ['claimMagiaGift','claimBarcelonaGift','claimMurallaGift','claimFlashbackGift','claimSigmaGift'])U[name]=error;
-    U.activeEvents=[];U.setTimedCoins=()=>{setTimedCoins?.(null);return false;};setTimedCoins?.(null);
+    U.activeEvents=[];
+    // The validated live feed may enable a timed creator command after a reset.
+    U.setLiveCoinBoost=setTimedCoins;
+    U.setTimedCoins=()=>false;
+    setTimedCoins?.(null);
     installed.add(U);return true;
   }
   return {enabled:true,install};

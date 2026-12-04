@@ -2,7 +2,9 @@
 (function(){
   'use strict';
   const E=AuraLiveEvents,esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  let feed=null,open=false,pending=false,lastOK=0,error='',selectedTab='',noticeTimer;
+  const snapshotUrl='./'+E.PATH;
+  const liveUrl=typeof AuraLiveService!=='undefined'?AuraLiveService.feed:null;
+  let feed=null,authoritative=false,open=false,pending=false,lastOK=0,error='',selectedTab='',noticeTimer;
   const shown=new Set();let notice=null;
   const host=document.createElement('aside');host.id='aura-live';host.setAttribute('aria-label','Evento del creador');document.body.append(host);
   function announce(){
@@ -27,18 +29,48 @@
   }
   const boostBanner=document.createElement('div');boostBanner.id='aura-coins-live';boostBanner.hidden=true;boostBanner.setAttribute('role','status');document.body.append(boostBanner);
   let boostWasActive=false;
-  function syncCoins(){const boost=feed?.coinBoost;AuraUT.setTimedCoins?.(boost||null);const now=Date.now(),active=!!boost&&now>=Date.parse(boost.startsAt)&&now<Date.parse(boost.endsAt);boostBanner.hidden=!active;if(active!==boostWasActive){boostWasActive=active;if(document.querySelector('.ut-top'))AuraUTUI.refresh?.();}if(active)boostBanner.textContent='∞ MONEDAS INFINITAS · '+Math.ceil((Date.parse(boost.endsAt)-now)/1000)+' s';const club=typeof AuraUTUI!=='undefined'?AuraUTUI.getClub():null,currency=document.querySelector('.ut-currency span:first-child b');if(club&&currency)currency.textContent=AuraUT.hasUnlimited(club)?'∞':club.coins.toLocaleString('es-ES');}
+  function syncCoins(){const boost=feed?.coinBoost,now=Date.now(),active=!!boost&&now>=Date.parse(boost.startsAt)&&now<Date.parse(boost.endsAt);boostBanner.hidden=!active;if(active!==boostWasActive){boostWasActive=active;if(document.querySelector('.ut-top'))AuraUTUI.refresh?.();}if(active)boostBanner.textContent='∞ MONEDAS INFINITAS · '+Math.ceil((Date.parse(boost.endsAt)-now)/1000)+' s';const club=typeof AuraUTUI!=='undefined'?AuraUTUI.getClub():null,currency=document.querySelector('.ut-currency span:first-child b');if(club&&currency)currency.textContent=AuraUT.hasUnlimited(club)?'∞':club.coins.toLocaleString('es-ES');}
   setInterval(syncCoins,250);
   const seenCues=new Set();
   function syncCues(){for(const [field,name] of [['musicCue','aura-live-music'],['fireworksCue','aura-live-fireworks']]){const cue=feed?.[field],now=Date.now();if(cue&&!seenCues.has(cue.id)&&now>=Date.parse(cue.startsAt)&&now<Date.parse(cue.endsAt)){seenCues.add(cue.id);window.dispatchEvent(new CustomEvent(name,{detail:cue}));}}}
+  async function readFeed(url){
+    const response=await fetch(url+'?aura_live='+Date.now(),{
+      cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000),
+    });
+    if(!response.ok)throw Error('offline');
+    const raw=await response.text();
+    if(raw.length>E.MAX_BYTES)throw Error('size');
+    const next=E.validate(JSON.parse(raw));
+    if(!next)throw Error('invalid');
+    return next;
+  }
+  function applyFeed(next,live){
+    if(live){lastOK=Date.now();}
+    if(feed&&!(live&&!authoritative)&&next.revision<feed.revision)return;
+    if(live)authoritative=true;
+    feed=next;
+    const applyCoins=AuraUT.setLiveCoinBoost??AuraUT.setTimedCoins;
+    applyCoins?.(feed.coinBoost??null);
+    AuraUTUI.setPromotions?.(feed);syncCoins();syncCues();announce();
+  }
   async function refresh(){
-    if(pending)return;pending=true;error='';if(open)render();
+    if(pending)return;
+    pending=true;error='';if(open)render();
     try{
-      const hosted=/^(raw|rawcdn)\.githack\.com$/.test(location.hostname),url=hosted?(typeof AuraLiveService!=='undefined'?AuraLiveService.feed:E.RAW)+'?aura_live='+Date.now():'./'+E.PATH+'?aura_live='+Date.now();
-      const response=await fetch(url,{cache:'no-store',credentials:'omit',signal:AbortSignal.timeout(12000)});
-      if(!response.ok)throw Error('offline');const raw=await response.text();if(raw.length>E.MAX_BYTES)throw Error('size');
-      const next=E.validate(JSON.parse(raw));if(!next)throw Error('invalid');if(!feed||next.revision>=feed.revision)feed=next;lastOK=Date.now();AuraUTUI.setPromotions?.(feed);syncCoins();syncCues();announce();
-    }catch{error='Sin conexión al tablón. Vuelve a actualizar.';}finally{pending=false;render();}
+      const next=await readFeed(liveUrl||snapshotUrl);
+      if(liveUrl)applyFeed(next,true);
+      else applyFeed({...next,coinBoost:null,musicCue:null,fireworksCue:null},false);
+    }catch{
+      error='Sin conexión al tablón en vivo. Vuelve a actualizar.';
+      if(!feed&&liveUrl){
+        try{
+          const cached=await readFeed(snapshotUrl);
+          applyFeed({...cached,coinBoost:null,musicCue:null,fireworksCue:null},false);
+        }catch{}
+      }
+    }finally{
+      pending=false;render();
+    }
   }
   host.addEventListener('click',event=>{
     const button=event.target.closest('[data-live]');if(!button)return;
