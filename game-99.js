@@ -127,8 +127,16 @@ function simulateFixture(homeId, awayId) {
 }
 function startNextSeason(competitionId) {
   if(state.round<totalRounds()) return;
-  const definition=Competitions.getDefinition(competitionId);
-  if(!definition.clubIds.includes(state.club)) return;
+  const Universe=globalThis.AuraCareerUniverse;
+  const original=Competitions.getDefinition(competitionId);
+  if(!state.competition?.clubIds.includes(state.club)&&!original.clubIds.includes(state.club))return;
+  const tableBefore=seasonTable();
+  const definition=Universe?.nextDivision(state,Competitions,overall,AuraTour.simulate)??original;
+  if(!definition.clubIds.includes(state.club))return;
+  Universe?.rolloverStaff(state,tableBefore,getClub);
+  for(const [index,id] of definition.clubIds.entries())if(!state.rosters[id]){
+    state.rosters[id]=starterRoster(id,(index+1)*84291+state.season,getClub(id).rating);
+  }
   const previousPosition=rank();
   AuraContinental.settleSpectators(state,true);
   state.previousContinentalChampion=state.champions?.champion;
@@ -143,7 +151,7 @@ function startNextSeason(competitionId) {
   if(regenerated.length)state.news.unshift(regenerated.length+" veteranos se retiraron: una nueva generación llega a sus clubes.");
   state.competition=Competitions.createSeason(definition,state.season);
   state.wins=state.draws=state.losses=state.goals=state.against=0;
-  state.history=[]; state.budget+=12000000; calendarRound=null;
+  state.history=[]; state.budget+=Universe?.isPyramid(definition.id)?11000000+Math.max(0,12-previousPosition)*500000:12000000; calendarRound=null;
   AuraContinental.initialize(state,previousPosition);
   state.news.unshift("Comienza la temporada "+state.season+" · "+definition.name);
   AuraProgression.initialize(state);
@@ -190,6 +198,7 @@ function playMatch(suppliedScore=null,matchDetails=null) {
   AuraProgression.afterMatch(state);
   AuraNegotiations.tick(state,clubs);
   AuraTour.afterRound(state,AuraSquad);
+  if(globalThis.AuraCareerUniverse)state.news.unshift(...AuraCareerUniverse.afterMatch(state,state.history[0],getClub,AuraSquad.wages(state)));
   if(globalThis.AuraCareerOffice)state.news.unshift(...AuraCareerOffice.after(state,officeOptions(),matchDetails?.participants?.[0]));
   save(); render();
   openModal("FINAL DEL PARTIDO",'<div class="score"><div class="eyebrow">'+competitionName()+' · JORNADA '+state.round+
@@ -215,6 +224,94 @@ function portrait(player){if(typeof AuraTourUI!=="undefined")return AuraTourUI.f
 function rosterHtml(players,actions=true){return '<div class="table-wrap"><table class="table"><thead><tr><th>Jugador</th><th>POS</th><th>Edad</th><th>GRL</th><th>POT</th><th>Valor</th>'+(actions?'<th>Acción</th>':'')+'</tr></thead><tbody>'+players.map(p=>'<tr><td><div class="face-name">'+portrait(p)+'<span>'+safeText(p.name)+'</span></div></td><td>'+safeText(p.pos)+'</td><td>'+p.age+'</td><td class="accent"><b>'+p.overall+'</b></td><td>'+p.potential+'</td><td>'+money(p.value)+'</td>'+(actions?'<td><button class="btn small" data-sell="'+safeText(p.id)+'">Vender</button></td>':'')+'</tr>').join("")+'</tbody></table></div>'}
 function renderWelcome(resume){return AuraEvolution.welcome(resume)}
 function renderDashboard(){return AuraEvolution.dashboard()}
+
+function careerUniversePanel(){
+  const U=AuraCareerUniverse,d=U.data(state),f=d.finance;
+  const offerList=d.offers.map(id=>U.nations.find(team=>team.id===id)).filter(Boolean).map(team=>
+    '<li>'+safeText(team.name)+' <button class="btn small" data-universe="accept" data-id="'+team.id+'">Dirigir selección</button></li>').join('');
+  const cup=d.national,fixture=cup?AuraTour.cupFixture(cup):null;
+  const national=fixture?'<p>'+safeText(cup.entrants.find(t=>t.id===fixture.home).name)+' vs '+safeText(cup.entrants.find(t=>t.id===fixture.away).name)+'</p><button class="btn primary" data-universe="national-play">Jugar Mundial</button>':
+    cup?'<p>'+(cup.champion===cup.user?'Campeón del Mundo':'Torneo concluido')+'</p><button class="btn" data-universe="national-close">Cerrar torneo</button>':
+    offerList?'<ol>'+offerList+'</ol>':'<p>Las selecciones observan a los entrenadores con cinco victorias de liga.</p>';
+  const requests=d.requests.map(item=>'<li>'+safeText(item.name)+' pide salir. <button class="btn small" data-universe="retain" data-id="'+safeText(item.id)+'">Conversar</button> <button class="btn small" data-universe="list" data-id="'+safeText(item.id)+'">Buscar salida</button></li>').join('');
+  const transfer=d.changes.slice(0,5).map(item=>'<li>'+safeText(item.player)+' · '+safeText(item.from)+' → '+safeText(item.to)+' · '+money(item.fee)+'</li>').join('');
+  const staff=(d.staff??[]).slice(0,5).map(item=>'<li>'+safeText(item.club)+' · '+safeText(item.to)+' sustituye a '+safeText(item.from)+'</li>').join('');
+  const replay=(globalThis.AuraHistoricalMatches??[]).map(item=>'<div class="row spread"><p>'+safeText(item.name)+' · '+safeText(item.team)+' vs '+safeText(item.opponent)+'</p>'+
+    '<button class="btn" data-universe="historic" data-id="'+item.id+'">Jugar desde el '+item.minute+'′</button></div>').join('');
+  const trophy=d.milestones.filter(item=>!item.startsWith('history:')).map(item=>'<p>Mundial · '+safeText(U.nations.find(team=>item.startsWith(team.id+'-'))?.name)+'</p>').join('');
+  const personal=state.playerCareer?'<section class="aura-upgrade-panel"><h2>Fuera del campo</h2><p>Elige una actividad por jornada.</p>'+
+    ['Descansar','Practicar con el equipo','Visitar la cantera'].map((text,i)=>'<button class="btn" data-universe="personal" data-id="'+i+'" '+(d.personal===state.season+':'+state.round?'disabled':'')+'>'+text+'</button>').join('')+'</section>':'';
+  return '<section class="aura-upgrade-panel"><h2>Finanzas de la temporada</h2><p>Ingresos de estadio '+money(f.income)+' · Costes operativos '+money(f.expenses)+'</p>'+
+      (d.pyramidMove?'<p>Último cambio de división · '+safeText(d.pyramidMove)+'</p>':'')+'</section>'+
+    '<section class="aura-upgrade-panel"><h2>Selecciones nacionales</h2>'+national+'</section>'+
+    '<section class="aura-upgrade-panel"><h2>Solicitudes de traspaso</h2>'+(requests?'<ul>'+requests+'</ul>':'<p>La plantilla sigue sin solicitudes de salida.</p>')+'</section>'+
+    '<section class="aura-upgrade-panel"><h2>Movimientos de la liga</h2>'+(staff||transfer?'<ul>'+staff+transfer+'</ul>':'<p>Los cambios de técnicos y fichajes aparecen al avanzar.</p>')+'</section>'+
+    '<section class="aura-upgrade-panel"><h2>Partidos históricos</h2><p>Recreaciones con plantillas actuales.</p>'+replay+'</section>'+
+    '<section class="aura-upgrade-panel"><h2>Galería de trofeos</h2>'+trophy+
+    (d.records.length?d.records.slice(0,16).map(item=>'<p>Temporada '+item.season+' · '+item.rank+'.º de liga</p>').join(''):'<p>Los títulos y temporadas del club se registran al cerrar cada carrera anual.</p>')+'</section>'+personal;
+}
+function nationalTeam(id){
+  const item=AuraCareerUniverse.nations.find(team=>team.id===id);
+  if(!item)return null;
+  const available=AuraEvolution.pool?.()??[];
+  const countries={'brazil':'Brazil','spain':'Spain','france':'France','england':'England','netherlands':'Netherlands','germany':'Germany','italy':'Italy','japan':'Japan','morocco':'Morocco','mexico':'Mexico','portugal':'Portugal','senegal':'Senegal','ecuador':'Ecuador','argentina':'Argentina','uruguay':'Uruguay','colombia':'Colombia'};
+  const candidates=available.filter(p=>p.nationality===countries[id.slice(7)]).sort((a,b)=>b.overall-a.overall).slice(0,32);
+  const roster=AuraSquad.choose(candidates,'4-3-3').every(Boolean)?candidates:genPlayers(item.id,AuraTour.hash(id),item.rating);
+  return AuraArena.team(item,null,roster);
+}
+function careerUniverseAction(action,id){
+  const U=AuraCareerUniverse,d=U.data(state);
+  if(action==='retain'||action==='list'){
+    const message=U.answerRequest(state,id,action==='retain');
+    if(message){state.news.unshift(message);save();render();notify(message);}
+    return;
+  }
+  if(action==='accept'){
+    if(U.acceptNational(state,id,AuraTour)){save();render();}
+    return;
+  }
+  if(action==='national-close'){
+    const cup=d.national;
+    if(cup&&!AuraTour.cupFixture(cup)){
+      d.national=null;d.offers=[];d.declined=state.season;save();render();
+    }
+    return;
+  }
+  if(action==='national-play'){
+    const career=state,cup=d.national,fixture=cup&&AuraTour.cupFixture(cup);
+    if(!fixture)return;
+    const round=cup.rounds.length,opponent=fixture.home===cup.user?fixture.away:fixture.home;
+    AuraArena.preMatch(nationalTeam(cup.user),nationalTeam(opponent),{label:'Mundial de selecciones · '+['Octavos','Cuartos','Semifinal','Final'][round],
+      onFinish:score=>{
+        if(state!==career||cup!==d.national||cup.rounds.length!==round)return;
+        U.nationalResult(career,score,AuraTour);save();render();
+      }});
+    return;
+  }
+  if(action==='historic'){
+    const match=globalThis.AuraHistoricalMatches?.find(item=>item.id===id);
+    if(!match)return;
+    const homeKey=match.nation==='Uruguay'?'uruguay':'netherlands';
+    AuraArena.preMatch(nationalTeam('nation:'+homeKey),nationalTeam('nation:'+match.rival),{label:match.name,scenario:match,
+      onFinish:result=>{
+        const earned=match.goal==='draw'?result.home>=result.away:result.home>result.away;
+        const key='history:'+match.id;
+        if(earned&&!d.milestones.includes(key)){d.milestones.push(key);save();}
+        notify(earned?'Escenario histórico completado.':'El objetivo del escenario sigue pendiente.');
+      }});
+    return;
+  }
+  if(action==='personal'&&state.playerCareer&&['0','1','2'].includes(id)){
+    const key=state.season+':'+state.round,player=findPlayer(state.playerCareer.id??state.playerCareer.playerId)?.p;
+    if(d.personal===key||!player)return;
+    d.personal=key;
+    if(id==='0')player.fitness=Math.min(100,player.fitness+12);
+    if(id==='1')player.form=Math.min(100,player.form+4);
+    if(id==='2')player.morale=Math.min(100,player.morale+8);
+    save();render();notify('Actividad de carrera guardada.');
+  }
+}
+
 function officeOptions(){return {rounds:totalRounds(),rating:myClub().rating,starters:AuraSquad.players(state).map(player=>player.id)};}
 function renderOffice(){
   const office=AuraCareerOffice.office(state,officeOptions());
@@ -224,6 +321,7 @@ function renderOffice(){
   return heading('Directiva y prensa','Gestión de tu club durante la temporada.')+
     '<section class="aura-upgrade-panel"><h2>Objetivo de temporada</h2><p>'+state.wins+' de '+office.target+' victorias · Premio '+money(office.bonus)+'</p><progress max="'+office.target+'" value="'+Math.min(state.wins,office.target)+'"></progress>'+(office.claimed?'<p>Premio ingresado al presupuesto.</p>':'')+'</section>'+
     '<section class="aura-upgrade-panel"><h2>Rueda de prensa</h2><p>'+ (done?'Ya respondiste en esta jornada.':'La prensa pregunta cómo prepararás al equipo para el próximo partido.')+'</p><div class="row">'+choices+'</div></section>'+
+    (globalThis.AuraCareerUniverse?careerUniversePanel():'')+
     '<section class="aura-upgrade-panel"><h2>Vestuario</h2>'+(office.requests.length?'<ul>'+office.requests.map(item=>'<li>'+safeText(item.name)+' quiere más minutos.</li>').join('')+'</ul>':'<p>El vestuario sigue sin solicitudes de minutos.</p>')+'</section>';
 }
 // Legacy save IDs are "<originClub>-<index>". Never replace signed players from other clubs.
@@ -297,10 +395,18 @@ function marketResults(){
   return '<div class="table-wrap"><table class="table"><thead><tr><th>Jugador</th><th>Club</th><th>GRL</th><th>Valor</th><th>Negociar</th></tr></thead><tbody>'+
     matches.map(p=>'<tr><td><div class="face-name">'+portrait(p)+safeText(p.name)+'</div></td><td>'+safeText(clubs.find(c=>c.id===p.club)?.name||p.sourceClub||"Club de origen")+'</td><td class="accent">'+p.overall+'</td><td>'+money(p.value)+'</td><td><button class="btn small" data-buy="'+safeText(p.id)+'" '+(state.budget<=0?'disabled':'')+'>Negociar</button> <button class="btn small subtle" data-loan="'+safeText(p.id)+'" title="Cesión por una temporada con opción de compra" '+(state.budget<=0?'disabled':'')+'>Cesión</button></td></tr>').join("")+'</tbody></table></div>';
 }
+function careerAnalyst(pool){
+  if(!globalThis.AuraFootballAnalyst)return '';
+  const suggested=AuraFootballAnalyst.signings({lineup:AuraSquad.players(state),pool,budget:state.budget,price:p=>p.value}).slice(0,3);
+  return '<section class="aura-upgrade-panel"><h3>Analista de fichajes</h3>'+
+    (suggested.length?suggested.map(({player,improvement,cost})=>'<div class="row spread"><span>'+safeText(player.name)+
+    ' · +'+improvement+' GRL en su puesto · '+money(cost)+'</span><button class="btn small" data-offer="'+safeText(player.id)+'">Ver fichaje</button></div>').join(''):
+    '<p>El presupuesto y el catálogo actual no ofrecen una mejora directa por posición.</p>')+'</section>';
+}
 function renderMarket(){
   const pool=Object.entries(state.rosters).filter(([cid])=>cid!==state.club).flatMap(([,ps])=>ps).sort((a,b)=>b.overall-a.overall);
   return heading("Mercado de fichajes","Presupuesto disponible: "+money(state.budget))+
-    AuraCareerUI.transferHub()+'<div class="notice">Consulta → negociación con el club → contrato → firma. Los importes son de simulación; puedes pausar una llamada y retomarla aquí.</div>'+
+    careerAnalyst(pool)+AuraCareerUI.transferHub()+'<div class="notice">Consulta → negociación con el club → contrato → firma. Los importes son de simulación; puedes pausar una llamada y retomarla aquí.</div>'+
     '<section class="card" style="margin:15px 0"><h3>BUSCADOR MUNDIAL DE JUGADORES</h3><label for="market-search">Nombre o club</label> <input id="market-search" type="search" placeholder="Ej. Lamine Yamal" value="'+safeText(marketSearch)+'" autocomplete="off"><div id="world-results" style="margin-top:12px">'+marketResults()+'</div></section>'+
     '<h3>Jugadores en las plantillas de tu competición</h3><div class="table-wrap"><table class="table"><thead><tr><th>Jugador</th><th>Club</th><th>POS</th><th>GRL</th><th>Valor</th><th>Acción</th></tr></thead><tbody>'+
     pool.slice(0,75).map(p=>'<tr><td><div class="face-name">'+portrait(p)+safeText(p.name)+'</div></td><td>'+safeText(getClub(p.club).name)+'</td><td>'+safeText(p.pos)+'</td><td class="accent">'+p.overall+'</td><td>'+money(p.value)+'</td><td><button class="btn small" data-buy="'+safeText(p.id)+'" '+(state.budget<=0?'disabled':'')+'>Negociar</button> <button class="btn small subtle" data-loan="'+safeText(p.id)+'" title="Cesión por una temporada con opción de compra" '+(state.budget<=0?'disabled':'')+'>Cesión</button></td></tr>').join("")+'</tbody></table></div>';
@@ -372,6 +478,7 @@ document.addEventListener("click",e=>{
   if(AuraEvolution.handleClick(t))return;
   if(state&&AuraProgressionUI.handleClick(t))return;
   if(state&&AuraCareerUI.handleClick(t))return;
+  if(state&&t.dataset.universe&&globalThis.AuraCareerUniverse){careerUniverseAction(t.dataset.universe,t.dataset.id);return;}
   if(state&&t.dataset.careerPress&&globalThis.AuraCareerOffice){
     const message=AuraCareerOffice.press(state,officeOptions(),t.dataset.careerPress);
     if(message){state.news.unshift(message);save();render();notify(message);}

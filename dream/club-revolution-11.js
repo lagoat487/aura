@@ -1,3 +1,4 @@
+import * as Experience from './experience.js';
 import {FORMATIONS,seeded,price} from './career.js?v=27-11';
 
 export const STANDS={north:'Norte',east:'Este',south:'Sur',west:'Oeste'};
@@ -49,6 +50,7 @@ export function restore(s){
     sponsorSeason:bounded(source.sponsorSeason,0,10000),academySeason:bounded(source.academySeason,0,10000),
     finance:{gate:bounded(source.finance?.gate,0,1e10),commercial:bounded(source.finance?.commercial,0,1e10),last:bounded(source.finance?.last,0,5000),attendance:bounded(source.finance?.attendance,0,200000)},
     stats,
+    experience:Experience.restore(source.experience),
     sideGames:{streetGames:bounded(source.sideGames?.streetGames,0,100000),streetWins:bounded(source.sideGames?.streetWins,0,100000),
       penaltyWins:bounded(source.sideGames?.penaltyWins,0,100000),penaltyPaid:bounded(source.sideGames?.penaltyPaid,0,10000),
       shootout:globalThis.AuraPenaltyChallenge?.valid(source.sideGames?.shootout)?source.sideGames.shootout:null,
@@ -56,7 +58,7 @@ export function restore(s){
       freeBest:bounded(source.sideGames?.freeBest,0,5),freePaid:bounded(source.sideGames?.freePaid,0,10000)},
     youth:youthFromSave(source.youth),
     loans:counts(source.loans,Object.fromEntries(s.roster.map(id=>[id,true])),4),
-    transfers:Array.isArray(source.transfers)?source.transfers.filter(t=>t&&validId(t.id)&&typeof t.name==='string'&&['bought','sold','agent','youth','loan'].includes(t.kind)&&Number.isSafeInteger(t.coins)&&t.coins>=0&&t.coins<=1e12).slice(0,160).map(t=>({...t,name:t.name.slice(0,100)})):[],
+    transfers:Array.isArray(source.transfers)?source.transfers.filter(t=>t&&validId(t.id)&&typeof t.name==='string'&&['bought','sold','agent','youth','loan','retired','special'].includes(t.kind)&&Number.isSafeInteger(t.coins)&&t.coins>=0&&t.coins<=1e12).slice(0,160).map(t=>({...t,name:t.name.slice(0,100)})):[],
   };
   return s.revolution;
 }
@@ -95,7 +97,7 @@ export function chooseSponsor(s,id){
 export function matchday(s,record){
   if(record.mode==='abandoned'||record.home!==true)return {income:0,attendance:0};
   const r=s.revolution,full=capacity(s),won=record.ourGoals>record.theirGoals;
-  const attendance=Math.floor(full*Math.min(.98,.5+(8-s.division)*.038+(won?.09:0)+r.facilities.shop*.019));
+  const attendance=Math.floor(full*Math.min(.98,.5+(8-s.division)*.038+(won?.09:0)+r.facilities.shop*.019+Math.min(.045,r.experience.international*.00045)));
   const gate=Math.min(650,Math.floor(attendance/42));
   const sponsor=r.sponsorSeason===s.season&&SPONSORS[r.sponsor];
   const commercial=(sponsor?.match??0)+(sponsor&&won&&record.ourGoals>=sponsor.target?sponsor.win:0)+r.facilities.shop*23;
@@ -186,4 +188,35 @@ export function developYouth(s){
     p.overall=Math.min(p.potential,p.overall+1+Math.floor(s.revolution.facilities.academy/2));
     for(const key of skillKeys)p[key]=Math.min(99,p[key]+1);
   }
+}
+
+export function retire(s,player){
+  const {id}=player;
+  const r=s.revolution,experience=r.experience;
+  const age=player.age+(id.startsWith('cantera-')?0:s.season-1);
+  if(age<38||!s.roster.includes(id)||r.loans[id]||experience.retired.length>=120||r.youth.length>=240)throw Error('El futbolista todavía no puede retirarse.');
+  const random=seeded(s.seed+s.season*2861+experience.retired.length*3017);
+  const pick=list=>list[Math.floor(random()*list.length)];
+  const position=String(player.positions??'CM').split(/[,/]/)[0].trim();
+  const overall=55+Math.floor(random()*12),level=r.facilities.academy;
+  const future=youthFromSave([{
+    id:'cantera-'+((s.seed^0x5432ef)>>>0)+'-'+(100000+experience.retired.length),
+    name:pick(firstNames)+' '+pick(lastNames),age:17,height:168+Math.floor(random()*22),
+    overall,potential:Math.min(92,Math.max(overall+13,player.potential??player.overall)+level),
+    positions:positions.includes(position)?position:'CM',foot:player.foot,
+    ...Object.fromEntries(skillKeys.map(key=>[key,overall+Math.floor(random()*14)-7])),
+  }])[0];
+  if(r.youth.some(p=>p.id===future.id))throw Error('La cantera ya tiene ese jugador.');
+  r.youth.push(future);
+  experience.retired.unshift({id,name:player.name,season:s.season,replacement:future.name});
+  s.lineup=s.lineup.map(key=>key===id?future.id:key);
+  s.roster=s.roster.map(key=>key===id?future.id:key);
+  s.watchlist=s.watchlist.filter(key=>key!==future.id);
+  s.clubProgress.bench=s.clubProgress.bench.map(key=>key===id?future.id:key);
+  delete s.clubProgress.training[id];
+  delete s.clubProgress.condition[id];
+  delete experience.skills[id];
+  recordTransfer(s,player,'retired',0);
+  recordTransfer(s,future,'youth',0);
+  return future;
 }

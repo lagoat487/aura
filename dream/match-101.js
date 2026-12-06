@@ -8,13 +8,13 @@ const escapeText=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>'
 export class SoccerMatch {
   constructor({state,byId,opponent,home,onFinish,onExit,scenario}){
     this.state=state;this.home=home;this.opponent=opponent;this.onFinish=onFinish;this.onExit=onExit;this.input={x:0,z:0,sprint:false};this.keys=new Set();this.listeners=[];this.playerMeshes=[];this.disposed=false;this.didFinish=false;this.toastTimer=null;this.frame=0;this.fpsFrames=0;this.fpsStart=0;
-    this.padIndex=null;this.padButtons=[];this.scenario=scenario;this.lastDraw=0;
+    this.padIndex=null;this.padButtons=[];this.scenario=scenario;this.lastDraw=0;this.replayFrames=[];this.clip=[];this.lastSample=-100;this.passes=[0,0];this.completed=[0,0];
     this.drawAt=(state.settings.macProfile||state.settings.quality==='fluid')?globalThis.AuraFrameBudget?.gate(60):null;
     this.simulationDebt=0;this.lastHud=0;
     const roster=state.lineup.map(id=>byId.get(id));
     this.bench=(state.bench??[]).map(id=>byId.get(id)).filter(Boolean);
     this.commentary=globalThis.AuraMatchCommentary?.create([state.clubName,opponent.name]);
-    this.sim=new FootballSimulation({roster,formation:state.formation,opponentRating:opponent.rating,duration:state.settings.duration,difficulty:state.settings.difficulty,seed:state.seed+state.played*103,onEvent:e=>this.event(e),scenario,weather:state.settings.weather});
+    this.sim=new FootballSimulation({roster,formation:state.formation,opponentRating:opponent.rating,duration:state.settings.duration,difficulty:state.settings.difficulty,seed:state.seed+state.played*103,onEvent:e=>this.event(e),scenario,weather:state.settings.weather,custom:state.custom});
   }
   start(){
     $('#home-short').textContent=this.home?'DREAM':this.opponent.name.split(' ').filter(x=>x.length>2)[0]?.slice(0,7).toUpperCase()||'RIVAL';
@@ -30,7 +30,7 @@ export class SoccerMatch {
   createScene(){
     if(typeof AuraGraphics!=='undefined'){
       const container=$('#match-canvas'),settings=this.state.settings;
-      const options={home:{id:'dream',name:this.state.clubName,colors:this.state.matchColors??['#baff57','#173a30','#f3f8e9']},away:{id:'dream-rival',name:this.opponent.name,colors:['#e89e6c','#502a23','#ffecdf']},quality:settings.quality||'high',stadium:settings.stadium||'night',weather:settings.weather??'clear',camera:settings.camera};
+      const options={home:{id:'dream',name:this.state.clubName,colors:this.state.matchColors??['#baff57','#173a30','#f3f8e9']},away:{id:'dream-rival',name:this.opponent.name,colors:['#e89e6c','#502a23','#ffecdf']},quality:settings.quality||'high',stadium:settings.stadium||'night',weather:settings.weather??'clear',camera:settings.camera,venue:this.state.experience?.venue,patterns:[this.state.experience?.pattern],crest:this.state.experience?.mark};
       container.replaceChildren();
       options.onStatus=status=>{$('#match-quality').textContent=status.mode==='compatible'?'VISTA COMPATIBLE':status.recovered?'3D · EFECTOS SIMPLIFICADOS':'3D ACELERADO ACTIVO';};
       if(typeof AuraMatchRenderer!=='undefined')this.shared=AuraMatchRenderer.create(container,options);
@@ -171,6 +171,17 @@ export class SoccerMatch {
       if(e.target.id==='dream-sub-out')this.showSubstituteChoices();
     });
     this.listen($('#match-overlay'),'click',e=>{const b=e.target.closest('[data-match]');if(!b)return;const action=b.dataset.match;
+      if(action==='apply-dream-tactic'){
+        const value=b.dataset.tactic;
+        if(this.sim.paused&&['balanced','possession','press','counter'].includes(value))this.sim.tactic=value;
+        this.pause();return;
+      }
+      if(action==='save-dream-clip'){void this.exportClip();return;}
+      if(action==='share-dream'){
+        const local=this.state.clubName+' '+this.sim.score[0]+' – '+this.sim.score[1]+' '+this.opponent.name;
+        const text=local+'\nTiros: '+this.sim.shots.join(' – ')+'\n'+this.sim.scorers.map(id=>this.sim.players.find(p=>p.id===id)?.name).filter(Boolean).join(', ');
+        void this.shareResult(text);return;
+      }
       if(action==='substitutions'){this.showSubstitutions();return;}
       if(action==='make-substitution'){this.makeSubstitution();return;}
       if(action==='pause'){this.pause();return;}
@@ -180,7 +191,13 @@ export class SoccerMatch {
   event(e){
     this.visionFrame?.event(e,this.sim);
     this.commentary?.play(e);
-    if(e.type==='goal'){this.showEvent(e.team===0?'¡GOOOOOL!':'GOL DEL RIVAL',`${this.state.clubName} ${this.sim.score[0]} – ${this.sim.score[1]} ${this.opponent.name}`,2900);}
+    if(e.type==='pass'&&Number.isInteger(e.team))this.passes[e.team]++;
+    if(e.type==='goal'){
+      if(this.visionFrame&&globalThis.AuraPresentation){
+        this.clip=[...this.replayFrames,AuraPresentation.capture(this.visionFrame.update(this.sim))];
+        this.replayFrames=[];
+      }
+      this.showEvent(e.team===0?'¡GOOOOOL!':'GOL DEL RIVAL',`${this.state.clubName} ${this.sim.score[0]} – ${this.sim.score[1]} ${this.opponent.name}`,2900);}
     else if(e.type==='halftime')this.showEvent('SEGUNDA PARTE','Cambiamos de campo. Ahora atacas hacia la izquierda.',2800);
     else if(e.type==='throw-in')this.showEvent('SAQUE DE BANDA',e.team===0?'Balón para tu club.':'Balón para el rival.',1200);
     else if(e.type==='goal-kick')this.showEvent('SAQUE DE PUERTA','',1200);
@@ -224,7 +241,7 @@ export class SoccerMatch {
     const tick=1/60;
     this.simulationDebt+=dt;
     while(this.simulationDebt>=tick){this.sim.update(tick,this.aim);this.simulationDebt-=tick;}
-    if(!this.renderFailed&&(!this.drawAt||this.drawAt(now)))try{
+    if(!this.exporting&&!this.renderFailed&&(!this.drawAt||this.drawAt(now)))try{
       const drawDelta=this.lastDraw?Math.min((now-this.lastDraw)/1000,.05):dt;
       this.lastDraw=now;
       if(this.draw(drawDelta,now)){
@@ -239,7 +256,13 @@ export class SoccerMatch {
   }
   draw(dt,now){
     if(this.shared){
-      if(this.shared.render(this.visionFrame.update(this.sim),this.inspect?'portrait':this.state.settings.camera,now)===false)return false;
+      const view=this.visionFrame.update(this.sim);
+      if(!this.sim.finished&&!this.sim.paused&&now-this.lastSample>75&&globalThis.AuraPresentation){
+        this.replayFrames.push(AuraPresentation.capture(view));
+        if(this.replayFrames.length>45)this.replayFrames.shift();
+        this.lastSample=now;
+      }
+      if(this.shared.render(view,this.inspect?'portrait':this.state.settings.camera,now)===false)return false;
     }else{
     if(!this.software)for(let i=0;i<this.sim.players.length;i++){
       const p=this.sim.players[i],m=this.playerMeshes[i];m.group.position.set(p.x,0,p.z);const target=Math.atan2(p.dirX,p.dirZ),angle=Math.atan2(Math.sin(target-m.group.rotation.y),Math.cos(target-m.group.rotation.y));m.group.rotation.y+=angle*Math.min(1,dt*12);
@@ -274,7 +297,32 @@ export class SoccerMatch {
     });
     ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(px(this.sim.ball.x),pz(this.sim.ball.z),2,0,Math.PI*2);ctx.fill();
   }
-  pause(){if(this.sim.finished||this.disposed||this.renderFailed)return;this.inspect=false;this.sim.paused=true;this.keys.clear();this.touchSprint=false;$('#match-overlay').hidden=false;$('#match-overlay').innerHTML=`<div class="match-modal"><h2>Partido en pausa</h2><p>WASD para moverte · E/J pase · Espacio/K tiro · L pase alto · Q cambiar. Con mando usa ✕ para pasar, □ para tirar y Options para pausar.</p><button class="btn primary" data-match="resume">SEGUIR JUGANDO</button><button class="btn secondary" data-match="substitutions" ${this.bench.length&&!this.renderFailed?'':'disabled'}>CAMBIOS · ${3-this.sim.substitutions.length}/3</button><button class="btn secondary" data-match="inspect">VER JUGADOR EN PRIMER PLANO</button><button class="btn secondary" data-match="abandon">ABANDONAR PARTIDO</button></div>`;}
+  advice(){
+    const Analyst=globalThis.AuraFootballAnalyst;
+    if(!Analyst)return '';
+    const suggestion=Analyst.tactics(this.sim.score,this.sim.shots.map((shots,team)=>({shots,passes:this.passes[team]})));
+    return '<section class="dream-match-advice"><h3>Asistente táctico</h3><p>'+escapeText(suggestion.reason)+'</p>'+
+      '<p>Plan actual · '+Analyst.names[this.sim.tactic]+'</p><button class="btn secondary" data-match="apply-dream-tactic" data-tactic="'+suggestion.id+'">Aplicar '+Analyst.names[suggestion.id]+'</button></section>';
+  }
+  async shareResult(summary){
+    const status=$('#dream-clip-status');
+    if(!status)return;
+    try{
+      if(navigator.share)await navigator.share({text:summary});
+      else await navigator.clipboard.writeText(summary);
+      status.textContent='Resumen listo.';
+    }catch(error){if(error.name!=='AbortError')status.textContent=summary;}
+  }
+  async exportClip(){
+    const status=$('#dream-clip-status');
+    if(this.exporting||!this.shared||!status)return;
+    this.exporting=true;status.textContent='Exportando jugada…';
+    try{
+      status.textContent=await AuraMatchClip.download($('#match-canvas').querySelector('canvas'),this.clip,(a,b,t,now)=>
+        this.shared.render(AuraPresentation.interpolate(a,b,t),'replay',now));
+    }catch(error){status.textContent=error.message;}finally{this.exporting=false;}
+  }
+  pause(){if(this.sim.finished||this.disposed||this.renderFailed)return;this.inspect=false;this.sim.paused=true;this.keys.clear();this.touchSprint=false;$('#match-overlay').hidden=false;$('#match-overlay').innerHTML=`<div class="match-modal"><h2>Partido en pausa</h2><p>WASD para moverte · E/J pase · Espacio/K tiro · L pase alto · Q cambiar. Con mando usa ✕ para pasar, □ para tirar y Options para pausar.</p>${this.advice()}<button class="btn primary" data-match="resume">SEGUIR JUGANDO</button><button class="btn secondary" data-match="substitutions" ${this.bench.length&&!this.renderFailed?'':'disabled'}>CAMBIOS · ${3-this.sim.substitutions.length}/3</button><button class="btn secondary" data-match="inspect">VER JUGADOR EN PRIMER PLANO</button><button class="btn secondary" data-match="abandon">ABANDONAR PARTIDO</button></div>`;}
   showSubstitutions(message=''){
     const remaining=3-this.sim.substitutions.length;
     const candidates=this.sim.players.slice(0,11).filter(p=>this.bench.some(q=>
@@ -313,7 +361,7 @@ export class SoccerMatch {
     catch(e){this.didFinish=false;this.sim.paused=true;$('#match-overlay').hidden=false;$('#match-overlay').innerHTML=`<div class="match-modal"><h2>NO PUDIMOS GUARDAR EL RESULTADO</h2><p>${escapeText(e.message)}</p><button class="btn primary" data-match="exit">VOLVER AL MENÚ</button></div>`;return;}
     clearTimeout(this.toastTimer);$('#match-event').style.opacity='0';$('#match-overlay').hidden=false;
     const title=record.ourGoals>record.theirGoals?'¡VICTORIA!':record.ourGoals===record.theirGoals?'EMPATE':'VOLVEREMOS MÁS FUERTES';
-    $('#match-overlay').innerHTML=`<div class="match-modal"><span class="eyebrow">${mode==='abandoned'?'PARTIDO ABANDONADO':'FINAL DEL PARTIDO'} · ${escapeText(record.name??("Jornada "+record.round))}</span><h2>${title}</h2><div class="result-score">${record.ourGoals}–${record.theirGoals}</div><p>${escapeText(this.state.clubName)} vs ${escapeText(this.opponent.name)}</p><div class="match-detail-stat"><span>Disparos</span><strong>${this.sim.shots[0]} – ${this.sim.shots[1]}</strong></div><p class="reward-line"><span class="coin">A</span> +${record.reward.toLocaleString('es-EC')} monedas</p><button class="btn primary" data-match="market">Ver mercado</button><button class="btn secondary" data-match="exit">VOLVER AL CLUB</button></div>`;
+    $('#match-overlay').innerHTML=`<div class="match-modal"><span class="eyebrow">${mode==='abandoned'?'PARTIDO ABANDONADO':'FINAL DEL PARTIDO'} · ${escapeText(record.name??("Jornada "+record.round))}</span><h2>${title}</h2><div class="result-score">${record.ourGoals}–${record.theirGoals}</div><p>${escapeText(this.state.clubName)} vs ${escapeText(this.opponent.name)}</p><div class="match-detail-stat"><span>Disparos</span><strong>${this.sim.shots[0]} – ${this.sim.shots[1]}</strong></div><p class="reward-line"><span class="coin">A</span> +${record.reward.toLocaleString('es-EC')} monedas</p><button class="btn" data-match="share-dream">Compartir resultado</button>${this.clip.length>5&&globalThis.AuraMatchClip?.supported($('#match-canvas').querySelector('canvas'))?'<button class="btn" data-match="save-dream-clip">Guardar vídeo del último gol</button>':''}<p id="dream-clip-status" role="status"></p><button class="btn primary" data-match="market">Ver mercado</button><button class="btn secondary" data-match="exit">VOLVER AL CLUB</button></div>`;
   }
   destroy(){this.commentary?.stop();this.shared?.dispose();this.disposed=true;cancelAnimationFrame(this.frame);clearTimeout(this.toastTimer);this.listeners.forEach(off=>off());const textures=new Set(),geometries=new Set(),materials=new Set();this.scene?.traverse(obj=>{if(obj.geometry)geometries.add(obj.geometry);for(const mat of Array.isArray(obj.material)?obj.material:obj.material?[obj.material]:[]){materials.add(mat);for(const v of Object.values(mat))if(v?.isTexture)textures.add(v);}});textures.forEach(t=>t.dispose());geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());this.renderer?.dispose();$('#match-canvas').replaceChildren();$('#match-overlay').hidden=true;$('#match-event').innerHTML='';$('#joystick-knob').style.transform='';}
 }

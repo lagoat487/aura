@@ -31,6 +31,10 @@ const AuraGraphics=(()=>{
     const low=quality==='low',ultra=quality==='ultra',fluid=quality==='fluid',high=ultra||quality==='high';
     const shadows=!low&&!fluid,scaleModels=fluid&&!preview;
     const weatherEngine=globalThis.AuraMatchWeather;
+    const venue=options.venue??{};
+    const turfTint={emerald:0xffffff,coastal:0xbdead0,pine:0xb4c99a}[venue.turf]??0xffffff;
+    const lineTint={white:0xf0efe4,cream:0xffecca,ice:0xd9effb}[venue.lines]??0xf0efe4;
+    const clothTime={value:0},clothWind={value:0};
     const raining=options.weather==='rain',day=options.stadium==='day',sunset=options.stadium==='sunset';
     const profile={pixel:ultra?2:high?1.75:low?1:1.5,texture:ultra?4096:low?1024:2048,rows:ultra?16:high?13:low?5:9,columns:ultra?172:high?150:low?76:124};
     let renderer;
@@ -44,7 +48,7 @@ const AuraGraphics=(()=>{
     renderer.setPixelRatio(basePixelRatio);renderer.outputColorSpace=T.SRGBColorSpace;
     renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=lighting?.exposure??(day?1.08:sunset?1.14:1.22);
     renderer.shadowMap.enabled=shadows;renderer.shadowMap.type=T.PCFSoftShadowMap;
-    renderer.domElement.setAttribute('aria-label','AURA 11.0 · Estadio y partido en 3D');
+    renderer.domElement.setAttribute('aria-label','AURA 11.1 · Estadio y partido en 3D');
     container.appendChild(renderer.domElement);
     const scene=new T.Scene(),camera=new T.PerspectiveCamera(44,1,.1,440),cameraTarget=new T.Vector3();
     const view=new T.Matrix4(),frustum=new T.Frustum(),actorBounds=new T.Sphere(new T.Vector3(),2.65);
@@ -128,8 +132,20 @@ const AuraGraphics=(()=>{
     const fibres=canvas(256,256),fc=fibres.getContext('2d');fc.fillStyle='#808080';fc.fillRect(0,0,256,256);
     for(let i=0;i<12000;i++){fc.fillStyle=rnd()>.5?'#afafaf':'#505050';fc.fillRect(rnd()*256,rnd()*256,.7,.6+rnd()*4);}
     const fibreMap=texture(fibres,false);fibreMap.wrapS=fibreMap.wrapT=T.RepeatWrapping;fibreMap.repeat.set(75,49);
-    const pitch=mesh(geometry('pitch',()=>new T.PlaneGeometry(105,68)),material(0xffffff,{map:turfMap,bumpMap:low||fluid?null:fibreMap,bumpScale:raining?.026:.052,roughness:raining?.58:.96}),0,.015,0);
+    const pitch=mesh(geometry('pitch',()=>new T.PlaneGeometry(105,68)),material(turfTint,{map:turfMap,bumpMap:low||fluid?null:fibreMap,bumpScale:raining?.026:.052,roughness:raining?.58:.96}),0,.015,0);
     pitch.rotation.x=-Math.PI/2;pitch.receiveShadow=true;
+    let wetGlints=null;
+    if(!preview&&['rain','dynamic'].includes(options.weather)){
+      const glare=canvas(256,128),gc=glare.getContext('2d');
+      for(const [x,y] of [[39,24],[216,25],[38,103],[216,103]]){
+        const gradient=gc.createRadialGradient(x,y,0,x,y,35);
+        gradient.addColorStop(0,'#dae8fd78');gradient.addColorStop(.6,'#b7d6f630');gradient.addColorStop(1,'#84c3fa00');
+        gc.fillStyle=gradient;gc.fillRect(x-35,y-35,71,71);
+      }
+      wetGlints=mesh(geometry('pitch-glints',()=>new T.PlaneGeometry(105,68)),
+        basic({map:texture(glare),transparent:true,depthWrite:false,opacity:0,blending:T.AdditiveBlending}),0,.024,0);
+      wetGlints.rotation.x=-Math.PI/2;
+    }
     const wearCanvas=!preview&&!low?canvas(256,160):null,wearCtx=wearCanvas?.getContext('2d');
     const wearMap=wearCanvas?texture(wearCanvas):null;
     if(wearMap){
@@ -169,7 +185,7 @@ const AuraGraphics=(()=>{
       const angle=Math.acos(5.5/9.15);arc(sign*41.5,0,9.15,sign===1?Math.PI-angle:-angle,sign===1?Math.PI+angle:angle);}
     for(const x of [-52.5,52.5])for(const z of [-34,34]){const start=x>0?(z>0?Math.PI:Math.PI/2):(z>0?-Math.PI/2:0);arc(x,z,1,start,start+Math.PI/2);}
     const paintGeo=new T.BufferGeometry();paintGeo.setAttribute('position',new T.Float32BufferAttribute(paint,3));paintGeo.computeVertexNormals();
-    mesh(paintGeo,material(0xf0efe4,{roughness:.95,side:T.DoubleSide}));
+    mesh(paintGeo,material(lineTint,{roughness:.95,side:T.DoubleSide}));
     const netMat=new T.LineBasicMaterial({color:0xe1e9e9,transparent:true,opacity:low?.38:.57});materials.add(netMat);const goalNets=[];
     for(const sign of [-1,1]){
       const x=sign*52.6,back=sign*54.9;
@@ -311,8 +327,18 @@ const AuraGraphics=(()=>{
     function shirtTexture(colors,club,keeper,player){
       const c=canvas(256,256),cx=c.getContext('2d'),pair=M?M.jersey({club,colors,player,keeper,alternate:player?.team===1&&kits[1][0]!==kit(options.away)[0],canvas,crest:typeof AuraBadges!=='undefined'&&!keeper?AuraBadges.get(club):null,Image:typeof Image!=='undefined'?Image:null}):null;
       if(pair)M.wrapJersey(pair,c);else{cx.fillStyle=colors[0];cx.fillRect(0,0,c.width,c.height);}
+      const pattern=keeper?null:options.patterns?.[player.team];
+      const overlay=()=>{
+        if(!pattern||pattern==='solid')return;
+        cx.save();cx.globalAlpha=.35;cx.fillStyle=colors[1];
+        if(pattern==='stripes')for(let x=28;x<256;x+=64)cx.fillRect(x,0,25,256);
+        if(pattern==='hoops')for(let y=32;y<256;y+=64)cx.fillRect(0,y,256,24);
+        if(pattern==='sash'){cx.translate(128,128);cx.rotate(-.65);cx.fillRect(-200,-28,400,56);}
+        cx.restore();
+      };
+      overlay();
       const map=texture(c);
-      if(pair)pair.onChange=()=>{if(disposed||!textures.has(map))return;M.wrapJersey(pair,c);map.needsUpdate=true;};
+      if(pair)pair.onChange=()=>{if(disposed||!textures.has(map))return;M.wrapJersey(pair,c);overlay();map.needsUpdate=true;};
       return map;
     }
     const joint=geometry('anatomy-sphere',()=>new T.SphereGeometry(1,low?8:12,low?6:10));
@@ -461,6 +487,14 @@ const AuraGraphics=(()=>{
       const cloth={bumpMap:low?null:weaveMap,bumpScale:.009,roughness:.91,vertexColors:!!anatomical};
       const club=p.team===0?options.home:options.away,shirtMap=shirtTexture(colors,club,keeper,p),shirt=material(0xffffff,{map:shirtMap,...cloth});
       const surface={vertexColors:!!anatomical};
+      if(!low&&!fluid){
+        shirt.onBeforeCompile=shader=>{
+          shader.uniforms.auraClothTime=clothTime;shader.uniforms.auraClothWind=clothWind;
+          shader.vertexShader='uniform float auraClothTime;\nuniform float auraClothWind;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+            '#include <begin_vertex>\ntransformed.z += sin(15.0 * position.y + 8.0 * position.x + auraClothTime * 7.0) * (0.005 + auraClothWind * 0.012);');
+        };
+        shirt.customProgramCacheKey=()=> 'aura-jersey-cloth';
+      }
       const mats=[shirt,material(colors[1],cloth),skinMaterial(look.skin,{...surface,roughness:N?.58:.46,metalness:.015}),material(colors[0],cloth),material(p.index%3===0?0xefebe3:p.index%3===1?0xe49a55:0x182436,{...surface,roughness:.48}),material(look.hairTop||look.hair,{...surface,roughness:.96}),material(colors[2],surface),material(anatomical?0xe8e6df:0x17202a,surface),M?.design(club,keeper,p.team===1&&kits[1][0]!==kit(options.away)[0])==='sleeves'?material(colors[1],cloth):shirt];
       const mask=N&&look.faceKey?null:photoMask(p),headMaterials=[];
       if(mask)for(const slot of [2,5,7]){const mat=mats[slot].clone();mat.name='replaceable-head';mat.transparent=true;headMaterials.push(mat);materials.add(mat);mats.push(mat);}
@@ -616,6 +650,19 @@ const AuraGraphics=(()=>{
       const frameMs=lastTime===null?16.7:Math.max(0,now-lastTime),dt=Math.min(.1,frameMs/1000);
       optimizeResolution(frameMs);
       const desired=P.cameraFrame(game,cam,camera.aspect,preview);
+      const entrance=!preview&&options.intro&&game?.visualTime>=0&&game.visualTime<2.3&&game.phase==='kickoff'&&game.elapsed<1;
+      if(entrance){
+        const k=Math.min(1,game.visualTime/2.3),arm=1-k,linear=k*k*(3-2*k);
+        desired.position=[-63.5+linear*50,2.08+linear*desired.position[1],linear*desired.position[2]];
+        desired.target=[-42*arm,1.35,0];desired.fov=56-12*linear;
+      }
+      clothTime.value=now/1000;
+      clothWind.value=game?.weather==='rain'?1:.34;
+      if(wetGlints){
+        const condition=weatherEngine?.playing(game)??options.weather;
+        wetGlints.visible=condition==='rain';
+        if(wetGlints.visible)wetGlints.material.opacity=.22+.13*Math.sin(now/480);
+      }
       const portraitCut=cam!==lastCamera&&(cam==='portrait'||lastCamera==='portrait');
       cameraState=P.smoothCamera(portraitCut?null:cameraState,desired,dt);
       camera.position.fromArray(cameraState.position);camera.lookAt(cameraTarget.fromArray(cameraState.target));
@@ -631,7 +678,10 @@ const AuraGraphics=(()=>{
         shadowTarget.position.set(tx,0,tz);sun.position.set(tx+(day?-38:-24),day?62:48,tz+(day?30:-25));
         if(!actors.length)actors=game.players.map(footballer);
         actorShadows.count=game.players.length;
-        game.players.forEach((p,i)=>{if(actors[i].id!==p.id){releaseActor(actors[i]);actors[i]=footballer(p);}
+        const athletes=entrance&&game.visualTime<1.45?game.players.map(p=>({...p,
+          x:-61+p.index*.84+game.visualTime*2.25,z:p.team===0?-2:2,faceX:1,faceZ:0,vx:2.25,vz:0,
+          run:game.visualTime*3.7+p.index*.45,action:'run'})):game.players;
+        athletes.forEach((p,i)=>{if(actors[i].id!==p.id){releaseActor(actors[i]);actors[i]=footballer(p);}
           const a=actors[i],selected=i===game.controlled||(game.localTwoPlayer&&i===game.awayControlled);
           a.root.visible=!p.sentOff&&(cam!=='portrait'||i===game.controlled);
           if(scaleModels&&a.root.visible){

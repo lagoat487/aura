@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#fffef7">
   <meta name="description" content="AURA 27: ocho modos, incluido DREAM, cada uno con su propio menú, Ultimate Team, Carrera, Draft, Copas, Volta y partidos 3D.">
-  <title>AURA 27 · REVOLUTION 11.0</title>
+  <title>AURA 27 · REVOLUTION 11.1</title>
   <link rel="stylesheet" href="./styles.css">
   <link rel="stylesheet" href="./career.css">
   <link rel="stylesheet" href="./evolution.css">
@@ -35,6 +35,9 @@
   <link rel="stylesheet" href="./champions-event.css?v=6.6">
   <link rel="stylesheet" href="./live-events-99.css"><link rel="stylesheet" href="./creator-promotions-99.css"><link rel="stylesheet" href="./jose-jose-special-99.css"><link rel="stylesheet" href="./autogoles-special-99.css"><link rel="stylesheet" href="./club-management-99.css">
   <link rel="stylesheet" href="./event-music-99.css">
+  <script src="./football-analyst.js" defer></script>
+  <script src="./match-clip.js" defer></script>
+  <script src="./historical-matches.js" defer></script>
   <script src="./match-weather-11.js" defer></script>
   <script src="./match-referee-11.js" defer></script>
   <script src="./match-summary-11.js" defer></script>
@@ -51,8 +54,8 @@
   <script src="./club-badges.js" defer></script>
   <script src="./squad.js?v=10.2-fluido" defer></script>
   <script src="./champions.js" defer></script>
-  <script src="./ultimate-team-99-cleanstart.js?v=11.0" defer></script>
-  <script src="./ultimate-save-99-starter80.js?v=11.0" defer></script><script src="./club-management-99.js?v=11.0" defer></script>
+  <script src="./ultimate-team-99-cleanstart.js?v=11.1" defer></script>
+  <script src="./ultimate-save-99-starter80.js?v=11.1" defer></script><script src="./club-management-99.js?v=11.0" defer></script>
   <script src="./creator-promotions-99-specials.js" defer></script><script src="./creator-promotions-ui-99-specials.js" defer></script><script src="./starter-squad-80-99.js" defer></script><script src="./jose-jose-reward-99.js" defer></script><script src="./clean-start-starter80-99.js?v=10.2-en-vivo" defer></script><script src="./current-events-66.js?v=6.6-champions" defer></script>
   <script src="./progression.js" defer></script>
   <script src="./negotiations.js" defer></script>
@@ -60,7 +63,8 @@
   <script src="./career-ui.js?v=10.2" defer></script>
   <script src="./progression-ui.js" defer></script>
   <script src="./provision-gameplay-control2.js?v=9.9-control2" defer></script>
-  <script src="./match-engine-99-specials.js?v=11.0" defer></script>
+  <script src="./match-physical-play.js" defer></script>
+  <script src="./match-engine-99-specials.js?v=11.1" defer></script>
   <script src="./assets/models/footballer-mesh.js?v=9.1-human" defer></script>
   <script src="./assets/models/jersey-landmarks-95.js?v=9.6-cinema" defer></script>
   <script src="./match-materials-96.js?v=9.6-cinema" defer></script>
@@ -73,16 +77,16 @@
   <script src="./match-look-99.js?v=9.9-masks" defer></script>
   <script src="./assets/models/arena-100.js?v=10.0-radical1" defer></script>
   <script src="./match-performance-102.js" defer></script>
-  <script src="./arena-next-101.js?v=11.0" defer></script>
-  <script src="./match-presentation-101.js?v=11.0" defer></script>
+  <script src="./arena-next-101.js?v=11.1" defer></script>
+  <script src="./match-presentation-101.js?v=11.1" defer></script>
   <script src="./human-sprites-101.js?v=10.0-recovery4" defer></script>
-  <script src="./software-graphics-101.js?v=10.0-recovery4-fluido-seguimiento" defer></script>
+  <script src="./software-graphics-101.js?v=11.1-fluido-seguimiento" defer></script>
   <script src="./match-cinema-100.js?v=10.0-cinema1" defer></script>
   <script src="./assets/models/hair-detail-101.js?v=10.0-recovery2" defer></script>
   <script src="./match-renderer-101.js?v=10.0-recovery2-fluido" defer></script>
-  <script src="./match-graphics-101.js?v=11.0" defer></script>
-  <script src="./match-preferences-101.js?v=11.0" defer></script>
-  <script src="./match-ui-101.js?v=11.0" defer></script>
+  <script src="./match-graphics-101.js?v=11.1" defer></script>
+  <script src="./match-preferences-101.js?v=11.1" defer></script>
+  <script src="./match-ui-101.js?v=11.1" defer></script>
   <script src="./match-fps-99.js?v=9.9-mac-fps1-fluido" defer></script>
   <script src="./mode-knockout.js" defer></script>
   <script src="./quick-rivalry.js" defer></script>
@@ -92,7 +96,7 @@
   <script src="./skill-games.js?v=7.5" defer></script>
   <script src="./penalty-challenge.js" defer></script>
   <script src="./penalty-history.js" defer></script>
-  <script src="./evolution-ui-99-control2.js?v=11.0" defer></script>
+  <script src="./evolution-ui-99-control2.js?v=11.1" defer></script>
   <script src="./street-control2.js?v=11.0" defer></script>
   <script src="./street-circuit.js" defer></script>
   <script src="./pro-training.js" defer></script>
@@ -102,20 +106,23 @@
   <script src="./tour-ui-pvf1.js?v=10.2-players-fluido" defer></script>
   <script src="./champions-event.js?v=6.6" defer></script>
   <script src="./ultimate-season-11.js" defer></script>
-  <script src="./ultimate-ui-99-starter80.js?v=11.0" defer></script>
+  <script src="./ultimate-competition.js" defer></script>
+  <script src="./ultimate-auctions.js" defer></script>
+  <script src="./ultimate-ui-99-starter80.js?v=11.1" defer></script>
   <script src="./flashback-event-65.js?v=6.5-unlimited" defer></script>
   <script src="./muralla-event-65.js?v=6.5-unlimited" defer></script>
   <script src="./barcelona-event-65.js?v=6.5-unlimited" defer></script>
   <script src="./magia-event-65.js?v=6.5-unlimited" defer></script>
   <script src="./ultimate-sigma.js?v=8.2-retired" defer></script>
   <script src="./career-continental.js?v=10.2-players" defer></script>
-  <script src="./career-save-102.js?v=11.0" defer></script>
+  <script src="./career-save-102.js?v=11.1" defer></script>
+  <script src="./career-universe.js" defer></script>
   <script src="./career-office-11.js" defer></script>
-  <script src="./game-99.js?v=11.0" defer></script>
+  <script src="./game-99.js?v=11.1" defer></script>
   <script src="./live-events-99-promos.js" defer></script>
   <script src="./aura-live-service-99.js?v=players" defer></script>
-  <script src="./profile-adjustments-104.js?v=11.0" defer></script>
-  <script src="./player-profile-104.js?v=11.0" defer></script>
+  <script src="./profile-adjustments-104.js?v=11.1" defer></script>
+  <script src="./player-profile-104.js?v=11.1" defer></script>
   <script src="./profile-cloud-ui-11.js" defer></script>
   <script src="./aura-activity.js" defer></script>
   <script src="./live-events-ui-99-promos.js?v=10.2-en-vivo-v104" defer></script>
@@ -125,17 +132,18 @@
   <script src="./fireworks-99.js" defer></script>
   <link rel="stylesheet" href="./vision-100.css?v=10.0-cinema1">
   <link rel="stylesheet" href="./aura-dream-100.css?v=10.0-integrated1">
-  <script src="./aura-dream-101.js?v=11.0" defer></script>
+  <script src="./aura-dream-101.js?v=11.1" defer></script>
   <link rel="stylesheet" href="./vision-102.css">
   <link rel="stylesheet" href="./match-fluid-102.css">
   <link rel="stylesheet" href="./vision-103.css?v=10.4">
   <link rel="stylesheet" href="./player-profile-104.css">
+  <link rel="stylesheet" href="./ultimate-auctions.css">
 </head>
 <body class="aura-mobile-entry aura-103">
   <div class="app-shell">
     <header class="topbar">
       <button class="brand" data-nav="modes" aria-label="Ir al inicio">
-        <span class="brand-mark">A<span>11.0</span></span>
+        <span class="brand-mark">A<span>11.1</span></span>
         <span class="brand-caption">AURA FOOTBALL</span>
       </button>
       <nav id="topnav" class="nav" aria-label="Menú principal"></nav>
@@ -143,7 +151,7 @@
       <div id="header-profile" class="header-profile"></div>
     </header>
     <main id="app" aria-live="polite"></main>
-    <footer class="footer"><span>AURA 27 / REVOLUTION 11.0</span><span class="aura-profile-name" data-aura-username hidden></span><button type="button" class="text-button aura-profile-name" data-aura-account>Cuenta y guardados</button><a href="./revolution.html" target="_blank" rel="noopener">Registro 11.0</a></footer>
+    <footer class="footer"><span>AURA 27 / REVOLUTION 11.1</span><span class="aura-profile-name" data-aura-username hidden></span><button type="button" class="text-button aura-profile-name" data-aura-account>Cuenta y guardados</button><a href="./revolution.html" target="_blank" rel="noopener">Registro 11.1</a></footer>
   </div>
   <div id="modal" class="modal-backdrop" hidden></div>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

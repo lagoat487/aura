@@ -1,0 +1,13 @@
+.auction-shell{display:grid;gap:14px}.auction-shell>header,.auction-wallet{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.auction-shell h2,.auction-shell h3,.auction-shell p{margin:0}.auction-shell h3{margin-top:10px}
+.auction-shell [data-auction-status]:empty{display:none}.auction-wallet{background:#fff6bb;color:#2e2804;padding:13px;border-radius:10px}
+.auction-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px;margin:12px 0;color:#182a41}
+.auction-card{padding:13px;border:1px solid #cbd6e1;border-radius:12px;background:#fff}.auction-card h3{margin:0}.auction-card p{padding:4px 0}
+.auction-form{display:flex;gap:8px;flex-wrap:wrap;align-items:end}.auction-form label{display:grid;gap:4px}
+.auction-form input,.auction-form select{font:inherit;width:7em;padding:6px;border:1px solid #8197aa;border-radius:6px}
+.auction-card summary{cursor:pointer;margin-top:10px}
+.ut-card.online-edition{background:linear-gradient(155deg,#fffdec,#ffe827 64%,#f2ae22);color:#1e2c45;border-color:#e0a919}
+
+.ut-card.ut-skin-solar{background:linear-gradient(155deg,#fff7ba,#ef9d14);color:#342408;border-color:#8d610d}
+.ut-card.ut-skin-ice{background:linear-gradient(145deg,#f5fbff,#85c9f4);color:#132e45;border-color:#3679a6}
+.ut-card.ut-skin-graphite{background:linear-gradient(145deg,#2e485e,#102236);color:#f0f7ff;border-color:#acc6df}

@@ -1,3 +1,4 @@
+import { customFixture } from './experience.js';
 import * as Career from './career.js?v=27-fluido';
 import * as Contests from './contest-11.js';
 
@@ -24,6 +25,7 @@ const CONTINENTAL = ['Aurora de Quito', 'Academia Boreal', 'Bahía Athletic', 'F
 export const SCENARIOS = [
   {id:'late', name:'La remontada', brief:'Iguala un 0–1 en el último tercio.', minute:64, score:[0,1], opponent:'Unión Capital', rating:71, goal:'draw', coins:550},
   {id:'hold', name:'Defiende la ventaja', brief:'Conserva el 1–0 hasta el final.', minute:70, score:[1,0], opponent:'Monte Unido', rating:75, goal:'win', coins:700},
+  ...(globalThis.AuraHistoricalMatches??[]),
   {id:'final', name:'Noche de final', brief:'Rompe el empate y gana en los últimos minutos.', minute:72, score:[1,1], opponent:'Horizonte SC', rating:80, goal:'win', coins:850},
 ];
 export const RECRUITERS = {
@@ -252,15 +254,20 @@ export function keepLockedOffer(s) {
   if (s.roster.includes(id)) {p.lockedOffer = null;return;}
   if (!s.market.includes(id)) s.market[s.market.length - 1] = id;
 }
+export function recruitCandidates(s,pool,tier,kind,position=''){
+  const option=RECRUITERS[tier];
+  if(!option||!['scout','agent'].includes(kind))return [];
+  const [low,high]=option.range,roster=new Set(s.roster),offers=new Set(s.market);
+  return pool.filter(player=>!roster.has(player.id)&&(kind==='agent'||!offers.has(player.id))&&
+    player.overall>=low&&player.overall<=high&&(!position||Career.fits(player,position)>=2));
+}
 export function recruit(s, pool, tier, kind, position = '') {
   const p = s.clubProgress, option = RECRUITERS[tier];
   if (!option || !['scout','agent'].includes(kind) || (position && !own(Career.POSITION_ES,position))) throw Error('Opción de contratación no disponible.');
   const hires = kind === 'agent';
   if (hires && s.roster.length >= 32) throw Error('Tu plantilla está llena.');
   if (hires ? p.tokens < option.agent : s.coins < option.scout) throw Error('Saldo insuficiente para esta contratación.');
-  const [low, high] = option.range, roster = new Set(s.roster), offers = new Set(s.market);
-  const candidates = pool.filter(player => !roster.has(player.id) && (hires || !offers.has(player.id)) &&
-    player.overall >= low && player.overall <= high && (!position || Career.fits(player,position) >= 2));
+  const candidates=recruitCandidates(s,pool,tier,kind,position);
   if (!candidates.length) throw Error('Actualmente no hay jugadores disponibles en esa categoría.');
   const selected = Career.shuffle(candidates,Career.seeded(s.seed + p.recruitment * 29741 + 435));
   const result = hires ? selected.slice(0,1) : selected.slice(0,2);
@@ -321,6 +328,7 @@ export function matchFixture(s, kind, key) {
     return {kind,key,name:'Circuito de Rivales',stage:'Partido ' + (index + 1) + ' de 5',home:index % 2 === 0,
       opponent:{name:RIVALS[(index + r.block - 1) % RIVALS.length],rating:87 - 4 * r.tier + index}};
   }
+  if (kind === 'custom') return customFixture(s,key);
   if (kind === 'scenario') {
     const trial = SCENARIOS.find(mode => mode.id === key);
     if (trial) return {...trial,kind,key,home:true,opponent:{name:trial.opponent,rating:trial.rating}};

@@ -2,7 +2,7 @@
 <html lang="es"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AURA Revolution 11.0 · Registro de mejoras</title>
+<title>AURA Revolution 11.1 · Registro de mejoras</title>
 <style>
 :root{color-scheme:light;--ink:#182c43;--line:#d4dde7}
 *{box-sizing:border-box}body{margin:0;background:#f3f9ff;color:var(--ink);font:16px/1.45 system-ui,sans-serif}
@@ -14,223 +14,223 @@ thead th{background:#dceeff;font-size:.86rem}tbody th{min-width:145px}tbody tr:l
 @media(max-width:540px){main{width:calc(100% - 20px);margin-top:10px}th,td{padding:7px}}
 </style>
 </head><body><main>
-<header><h1>Revolution 11.0</h1><p>Registro de las 200 mejoras de AURA y AURA DREAM.</p><p>68 nuevas · 54 ya disponibles · 44 parciales · 34 pendientes.</p><a href="./index.html">Volver a jugar</a></header>
+<header><h1>Revolution 11.1</h1><p>Avance de las 200 mejoras de AURA y AURA DREAM.</p><p>130 implementadas desde Revolution · 54 ya disponibles · 16 parciales · 0 pendientes.</p><a href="./index.html">Volver a jugar</a></header>
 <section><h2>AURA · Gráficos y realismo</h2><div class="wrap"><table><thead><tr><th scope="col">N.º</th><th scope="col">Mejora</th><th scope="col">Estado</th><th scope="col">Detalle</th></tr></thead><tbody>
-<tr><td>1</td><th scope="row">Motor gráfico</th><td><span class="P">Parcial</span></td><td>Motor compartido ampliado con clima, césped y público.</td></tr>
-<tr><td>2</td><th scope="row">60 FPS estables</th><td><span class="P">Parcial</span></td><td>Perfil fluido con resolución adaptable. El rendimiento depende del equipo.</td></tr>
-<tr><td>3</td><th scope="row">Iluminación dinámica</th><td><span class="N">Nueva</span></td><td>La luz responde al clima y cambia durante los partidos al atardecer.</td></tr>
+<tr><td>1</td><th scope="row">Motor gráfico</th><td><span class="P">Parcial</span></td><td>Render compartido ampliado con tres estadios, uniformes y clima. La reconstrucción completa del motor sigue pendiente.</td></tr>
+<tr><td>2</td><th scope="row">60 FPS estables</th><td><span class="P">Parcial</span></td><td>Resolución adaptativa, perfil fluido y medición de FPS en partido. Falta una prueba sostenida en hardware compatible.</td></tr>
+<tr><td>3</td><th scope="row">Iluminación dinámica</th><td><span class="N">Implementada</span></td><td>La luz responde al clima y cambia durante los partidos al atardecer.</td></tr>
 <tr><td>4</td><th scope="row">Sombras de jugadores</th><td><span class="E">Existente</span></td><td>Sombras individuales en el modo acelerado.</td></tr>
-<tr><td>5</td><th scope="row">Modelos 3D</th><td><span class="P">Parcial</span></td><td>Modelos articulados existentes. La reconstrucción completa está pendiente.</td></tr>
+<tr><td>5</td><th scope="row">Modelos 3D</th><td><span class="P">Parcial</span></td><td>Modelos articulados, poses de remate nuevas y variantes de rostros. Queda la revisión completa de modelos.</td></tr>
 <tr><td>6</td><th scope="row">Rostros diferenciados</th><td><span class="E">Existente</span></td><td>Perfiles faciales estilizados y retratos disponibles.</td></tr>
 <tr><td>7</td><th scope="row">Cabello animado</th><td><span class="E">Existente</span></td><td>El movimiento del personaje anima los mechones.</td></tr>
-<tr><td>8</td><th scope="row">Camisetas animadas</th><td><span class="P">Parcial</span></td><td>Siguen el esqueleto. Queda la simulación de tela.</td></tr>
-<tr><td>9</td><th scope="row">Césped 3D con desgaste</th><td><span class="N">Nueva</span></td><td>Marcas progresivas por pisadas sobre el césped.</td></tr>
-<tr><td>10</td><th scope="row">Clima dinámico</th><td><span class="N">Nueva</span></td><td>Lluvia, niebla y nieve con efectos físicos.</td></tr>
-<tr><td>11</td><th scope="row">Reflejos en césped mojado</th><td><span class="P">Parcial</span></td><td>Cambia el brillo y el balón patina más. Quedan los reflejos detallados.</td></tr>
-<tr><td>12</td><th scope="row">Tarde y noche</th><td><span class="N">Nueva</span></td><td>Horario seleccionable y cambios de luz al atardecer.</td></tr>
+<tr><td>8</td><th scope="row">Camisetas animadas</th><td><span class="N">Implementada</span></td><td>La tela de la camiseta se deforma mediante un shader en los perfiles acelerados medio, alto y ultra.</td></tr>
+<tr><td>9</td><th scope="row">Césped 3D con desgaste</th><td><span class="N">Implementada</span></td><td>Marcas progresivas por pisadas sobre el césped.</td></tr>
+<tr><td>10</td><th scope="row">Clima dinámico</th><td><span class="N">Implementada</span></td><td>Lluvia, niebla y nieve con efectos físicos.</td></tr>
+<tr><td>11</td><th scope="row">Reflejos en césped mojado</th><td><span class="P">Parcial</span></td><td>Los focos dejan brillos sobre el césped mojado. Queda el reflejo detallado de objetos.</td></tr>
+<tr><td>12</td><th scope="row">Tarde y noche</th><td><span class="N">Implementada</span></td><td>Horario seleccionable y cambios de luz al atardecer.</td></tr>
 <tr><td>13</td><th scope="row">Redes de portería</th><td><span class="E">Existente</span></td><td>Responden al impacto del balón.</td></tr>
-<tr><td>14</td><th scope="row">Arquitectura de estadios</th><td><span class="P">Parcial</span></td><td>Hay variantes gráficas. Quedan recintos con arquitectura propia.</td></tr>
-<tr><td>15</td><th scope="row">Público animado</th><td><span class="N">Nueva</span></td><td>Aficionados instanciados con reacciones al marcador.</td></tr>
-<tr><td>16</td><th scope="row">Mosaicos y banderas</th><td><span class="P">Parcial</span></td><td>Banderas animadas. Quedan mosaicos y pancartas.</td></tr>
-<tr><td>17</td><th scope="row">Túnel y entradas cinematográficas</th><td><span class="X">Pendiente</span></td><td></td></tr>
+<tr><td>14</td><th scope="row">Arquitectura de estadios</th><td><span class="N">Implementada</span></td><td>Tres recintos seleccionables con graderías anulares, rectas y terrazas.</td></tr>
+<tr><td>15</td><th scope="row">Público animado</th><td><span class="N">Implementada</span></td><td>Aficionados instanciados con reacciones al marcador.</td></tr>
+<tr><td>16</td><th scope="row">Mosaicos y banderas</th><td><span class="N">Implementada</span></td><td>Banderas, mosaicos de aficionados y pancarta AURA en el estadio acelerado.</td></tr>
+<tr><td>17</td><th scope="row">Túnel y entradas cinematográficas</th><td><span class="N">Implementada</span></td><td>Los dos equipos salen del túnel antes del saque. La entrada respeta la preferencia de movimiento reducido.</td></tr>
 <tr><td>18</td><th scope="row">Cámaras televisivas</th><td><span class="E">Existente</span></td><td>Vistas TV, panorámica, cercana y otras.</td></tr>
 <tr><td>19</td><th scope="row">Repetición de goles</th><td><span class="E">Existente</span></td><td>Repetición con interpolación y cambio de cámara en AURA.</td></tr>
 <tr><td>20</td><th scope="row">Celebraciones</th><td><span class="E">Existente</span></td><td>Animación de gol y encuadres en la repetición.</td></tr>
 </tbody></table></div></section>
 <section><h2>AURA · Jugabilidad</h2><div class="wrap"><table><thead><tr><th scope="col">N.º</th><th scope="col">Mejora</th><th scope="col">Estado</th><th scope="col">Detalle</th></tr></thead><tbody>
-<tr><td>21</td><th scope="row">Físicas del balón</th><td><span class="P">Parcial</span></td><td>Se añadió interacción con el clima al motor existente.</td></tr>
+<tr><td>21</td><th scope="row">Físicas del balón</th><td><span class="P">Parcial</span></td><td>Integración nueva de vuelo, giro, rebote y rodadura del balón. El resto del motor sigue usando las reglas existentes.</td></tr>
 <tr><td>22</td><th scope="row">Defensa IA</th><td><span class="E">Existente</span></td><td>Marcaje, presión y coberturas.</td></tr>
 <tr><td>23</td><th scope="row">Porteros</th><td><span class="E">Existente</span></td><td>Decisiones según trayectoria, paradas, desvíos y blocajes.</td></tr>
 <tr><td>24</td><th scope="row">Continuidad de movimiento</th><td><span class="E">Existente</span></td><td>El jugador se aproxima al punto antes de reanudar en AURA.</td></tr>
-<tr><td>25</td><th scope="row">Aceleración progresiva</th><td><span class="N">Nueva</span></td><td>DREAM acelera y frena gradualmente.</td></tr>
-<tr><td>26</td><th scope="row">Colisiones</th><td><span class="P">Parcial</span></td><td>Separación de jugadores. Queda mejorar el contacto corporal.</td></tr>
+<tr><td>25</td><th scope="row">Aceleración progresiva</th><td><span class="N">Implementada</span></td><td>DREAM acelera y frena gradualmente.</td></tr>
+<tr><td>26</td><th scope="row">Colisiones</th><td><span class="N">Implementada</span></td><td>Las colisiones transfieren impulso según masa, dirección y fuerza, con separación gradual.</td></tr>
 <tr><td>27</td><th scope="row">Tiros con efecto</th><td><span class="E">Existente</span></td><td>Tiro colocado, potente y con efecto.</td></tr>
-<tr><td>28</td><th scope="row">Remates acrobáticos</th><td><span class="X">Pendiente</span></td><td></td></tr>
+<tr><td>28</td><th scope="row">Remates acrobáticos</th><td><span class="N">Implementada</span></td><td>Voleas y chilenas cuando alcanzas un balón aéreo. Pulsa V o remata al recibir.</td></tr>
 <tr><td>29</td><th scope="row">Regates avanzados</th><td><span class="E">Existente</span></td><td>Regate lateral y control corto.</td></tr>
 <tr><td>30</td><th scope="row">Pases manuales y asistidos</th><td><span class="E">Existente</span></td><td>Pase direccional, al hueco, alto y centro.</td></tr>
 <tr><td>31</td><th scope="row">Cansancio</th><td><span class="E">Existente</span></td><td>El tiempo y el esfuerzo reducen la condición.</td></tr>
 <tr><td>32</td><th scope="row">Lesiones y recuperación</th><td><span class="E">Existente</span></td><td>Gestión médica en la carrera de AURA.</td></tr>
-<tr><td>33</td><th scope="row">Perfiles arbitrales</th><td><span class="N">Nueva</span></td><td>Tres criterios de disciplina.</td></tr>
-<tr><td>34</td><th scope="row">VAR</th><td><span class="N">Nueva</span></td><td>Confirma o corrige el penalti en faltas al borde del área.</td></tr>
-<tr><td>35</td><th scope="row">Faltas, tarjetas y ventaja</th><td><span class="P">Parcial</span></td><td>Faltas y sanciones aplicadas. Queda la ventaja.</td></tr>
+<tr><td>33</td><th scope="row">Perfiles arbitrales</th><td><span class="N">Implementada</span></td><td>Tres criterios de disciplina.</td></tr>
+<tr><td>34</td><th scope="row">VAR</th><td><span class="N">Implementada</span></td><td>Confirma o corrige el penalti en faltas al borde del área.</td></tr>
+<tr><td>35</td><th scope="row">Faltas, tarjetas y ventaja</th><td><span class="N">Implementada</span></td><td>La ventaja mantiene la jugada y vuelve a la falta si la posesión cambia de inmediato.</td></tr>
 <tr><td>36</td><th scope="row">Tácticas durante el encuentro</th><td><span class="E">Existente</span></td><td>Ajustes desde la pausa.</td></tr>
-<tr><td>37</td><th scope="row">Instrucciones individuales</th><td><span class="X">Pendiente</span></td><td></td></tr>
+<tr><td>37</td><th scope="row">Instrucciones individuales</th><td><span class="N">Implementada</span></td><td>Instrucciones por futbolista desde Tácticas y sustituciones. Se aplican al movimiento de la IA de tu equipo.</td></tr>
 <tr><td>38</td><th scope="row">Adaptación de la IA</th><td><span class="E">Existente</span></td><td>Cambia la presión y el estilo según el partido.</td></tr>
-<tr><td>39</td><th scope="row">Errores humanos</th><td><span class="P">Parcial</span></td><td>Precisión según atributos y situación. Quedan patrones individuales.</td></tr>
-<tr><td>40</td><th scope="row">Dificultad adaptable</th><td><span class="N">Nueva</span></td><td>Opción en DREAM que ajusta la intensidad según el marcador.</td></tr>
+<tr><td>39</td><th scope="row">Errores humanos</th><td><span class="P">Parcial</span></td><td>Dirección del cuerpo, presión y cansancio afectan la precisión. Faltan perfiles de error más amplios.</td></tr>
+<tr><td>40</td><th scope="row">Dificultad adaptable</th><td><span class="N">Implementada</span></td><td>Opción en DREAM que ajusta la intensidad según el marcador.</td></tr>
 </tbody></table></div></section>
 <section><h2>AURA · Ultimate Team</h2><div class="wrap"><table><thead><tr><th scope="col">N.º</th><th scope="col">Mejora</th><th scope="col">Estado</th><th scope="col">Detalle</th></tr></thead><tbody>
-<tr><td>41</td><th scope="row">Ultimate Team 2.0</th><td><span class="P">Parcial</span></td><td>Retos, pase, estadísticas y mercado en el club existente.</td></tr>
+<tr><td>41</td><th scope="row">Ultimate Team 2.0</th><td><span class="P">Parcial</span></td><td>UT suma un Draft, subastas entre usuarios, cartas de prestigio y métricas de juego persistentes.</td></tr>
 <tr><td>42</td><th scope="row">Mercado persistente</th><td><span class="E">Existente</span></td><td>Se guardan los jugadores y saldos de las compras.</td></tr>
-<tr><td>43</td><th scope="row">Subastas entre usuarios</th><td><span class="X">Pendiente</span></td><td>Requiere inventario y transacciones controlados por el servidor.</td></tr>
-<tr><td>44</td><th scope="row">Historial de precios</th><td><span class="N">Nueva</span></td><td>Precios de tus fichajes desde esta actualización.</td></tr>
-<tr><td>45</td><th scope="row">Cartas que evolucionan por rendimiento</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>46</td><th scope="row">Iconos y héroes</th><td><span class="X">Pendiente</span></td><td></td></tr>
+<tr><td>43</td><th scope="row">Subastas entre usuarios</th><td><span class="N">Implementada</span></td><td>Subastas entre cuentas con inventario verificado, reserva de créditos, liquidación y comisión del 5%.</td></tr>
+<tr><td>44</td><th scope="row">Historial de precios</th><td><span class="N">Implementada</span></td><td>Precios de tus fichajes desde esta actualización.</td></tr>
+<tr><td>45</td><th scope="row">Cartas que evolucionan por rendimiento</th><td><span class="N">Implementada</span></td><td>Las cartas ganan hasta tres mejoras de media por partidos jugados y valoración media.</td></tr>
+<tr><td>46</td><th scope="row">Iconos y héroes</th><td><span class="N">Implementada</span></td><td>Iconos y héroes ficticios disponibles en las subastas. Se pueden enviar al club de Ultimate Team.</td></tr>
 <tr><td>47</td><th scope="row">Evoluciones</th><td><span class="E">Existente</span></td><td>Mejoras de carta con requisitos individuales.</td></tr>
-<tr><td>48</td><th scope="row">SBC complejo</th><td><span class="N">Nueva</span></td><td>Conexiones internacionales exige cinco cartas, dos ligas y tres nacionalidades.</td></tr>
+<tr><td>48</td><th scope="row">SBC complejo</th><td><span class="N">Implementada</span></td><td>Conexiones internacionales exige cinco cartas, dos ligas y tres nacionalidades.</td></tr>
 <tr><td>49</td><th scope="row">Duplicados</th><td><span class="E">Existente</span></td><td>Inventario independiente.</td></tr>
 <tr><td>50</td><th scope="row">Animación de sobres</th><td><span class="E">Existente</span></td><td>Revelación de cartas y animación de destacadas.</td></tr>
-<tr><td>51</td><th scope="row">Probabilidades</th><td><span class="N">Nueva</span></td><td>Medias de la primera extracción y probabilidad Champions.</td></tr>
-<tr><td>52</td><th scope="row">Eventos semanales</th><td><span class="N">Nueva</span></td><td>Siete encuentros rotativos con objetivos y recompensas.</td></tr>
-<tr><td>53</td><th scope="row">Ultimate Sigma</th><td><span class="N">Nueva</span></td><td>Partido semanal con objetivo de goles.</td></tr>
-<tr><td>54</td><th scope="row">Liga Argentina</th><td><span class="N">Nueva</span></td><td>Reto con titulares argentinos.</td></tr>
-<tr><td>55</td><th scope="row">Flashback</th><td><span class="N">Nueva</span></td><td>Reto con titulares veteranos.</td></tr>
-<tr><td>56</td><th scope="row">Barcelona</th><td><span class="N">Nueva</span></td><td>Objetivo de pases contra IA.</td></tr>
-<tr><td>57</td><th scope="row">Magia del Fútbol</th><td><span class="N">Nueva</span></td><td>Objetivo ligado a las asistencias del encuentro.</td></tr>
-<tr><td>58</td><th scope="row">Equipo de la semana</th><td><span class="P">Parcial</span></td><td>Clasificación de rendimiento de tu club. Quedan cartas dinámicas.</td></tr>
-<tr><td>59</td><th scope="row">Equipos del año y la temporada</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>60</td><th scope="row">FUT Draft</th><td><span class="P">Parcial</span></td><td>Draft XI como modo separado. Queda conectarlo a UT.</td></tr>
-<tr><td>61</td><th scope="row">Divisiones</th><td><span class="P">Parcial</span></td><td>Ascensos contra IA. Quedan el descenso y los partidos entre usuarios.</td></tr>
-<tr><td>62</td><th scope="row">Campeonato semanal competitivo</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>63</td><th scope="row">Desafíos diarios y semanales</th><td><span class="N">Nueva</span></td><td>Progresan con tus partidos de UT.</td></tr>
+<tr><td>51</td><th scope="row">Probabilidades</th><td><span class="N">Implementada</span></td><td>Medias de la primera extracción y probabilidad Champions.</td></tr>
+<tr><td>52</td><th scope="row">Eventos semanales</th><td><span class="N">Implementada</span></td><td>Siete encuentros rotativos con objetivos y recompensas.</td></tr>
+<tr><td>53</td><th scope="row">Ultimate Sigma</th><td><span class="N">Implementada</span></td><td>Partido semanal con objetivo de goles.</td></tr>
+<tr><td>54</td><th scope="row">Liga Argentina</th><td><span class="N">Implementada</span></td><td>Reto con titulares argentinos.</td></tr>
+<tr><td>55</td><th scope="row">Flashback</th><td><span class="N">Implementada</span></td><td>Reto con titulares veteranos.</td></tr>
+<tr><td>56</td><th scope="row">Barcelona</th><td><span class="N">Implementada</span></td><td>Objetivo de pases contra IA.</td></tr>
+<tr><td>57</td><th scope="row">Magia del Fútbol</th><td><span class="N">Implementada</span></td><td>Objetivo ligado a las asistencias del encuentro.</td></tr>
+<tr><td>58</td><th scope="row">Equipo de la semana</th><td><span class="N">Implementada</span></td><td>Equipo de la semana del club a partir de valoraciones de partido. Se puede reclamar una edición especial.</td></tr>
+<tr><td>59</td><th scope="row">Equipos del año y la temporada</th><td><span class="N">Implementada</span></td><td>Once de la temporada y del año del club. Los equipos elegidos quedan en el archivo.</td></tr>
+<tr><td>60</td><th scope="row">FUT Draft</th><td><span class="N">Implementada</span></td><td>Draft dentro de Ultimate Team. Cobra la inscripción, conserva el once y paga premios al finalizar.</td></tr>
+<tr><td>61</td><th scope="row">Divisiones</th><td><span class="P">Parcial</span></td><td>Divisiones contra la IA con ascenso y descenso. Los partidos clasificatorios de Dream Live tienen su propia tabla.</td></tr>
+<tr><td>62</td><th scope="row">Campeonato semanal competitivo</th><td><span class="P">Parcial</span></td><td>Clasificación semanal real en Dream Live con la cuenta compartida. Falta competir con plantillas de UT.</td></tr>
+<tr><td>63</td><th scope="row">Desafíos diarios y semanales</th><td><span class="N">Implementada</span></td><td>Progresan con tus partidos de UT.</td></tr>
 <tr><td>64</td><th scope="row">Objetivos individuales</th><td><span class="E">Existente</span></td><td>Premios por hitos del club.</td></tr>
-<tr><td>65</td><th scope="row">Pase gratuito</th><td><span class="N">Nueva</span></td><td>Tres niveles con EXP y recompensas.</td></tr>
-<tr><td>66</td><th scope="row">Estadísticas de cartas</th><td><span class="P">Parcial</span></td><td>Partidos, goles, asistencias y nota semanal.</td></tr>
-<tr><td>67</td><th scope="row">Diseño personalizable de cartas</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>68</td><th scope="row">Colecciones históricas</th><td><span class="P">Parcial</span></td><td>Colecciones temáticas y cartas antiguas guardadas. Queda el archivo.</td></tr>
+<tr><td>65</td><th scope="row">Pase gratuito</th><td><span class="N">Implementada</span></td><td>Tres niveles con EXP y recompensas.</td></tr>
+<tr><td>66</td><th scope="row">Estadísticas de cartas</th><td><span class="N">Implementada</span></td><td>Registro por carta de minutos, tiros, goles, asistencias, pases, entradas y paradas.</td></tr>
+<tr><td>67</td><th scope="row">Diseño personalizable de cartas</th><td><span class="N">Implementada</span></td><td>Diseños Original, Solar, Glaciar y Grafito. La elección se guarda con el club.</td></tr>
+<tr><td>68</td><th scope="row">Colecciones históricas</th><td><span class="N">Implementada</span></td><td>Archivo de equipos premiados y onces de Draft, con fechas, resultados y GRL.</td></tr>
 <tr><td>69</td><th scope="row">Química</th><td><span class="E">Existente</span></td><td>Clubes, ligas, nacionalidades y posiciones.</td></tr>
 <tr><td>70</td><th scope="row">Guardado automático de UT</th><td><span class="E">Existente</span></td><td>Las modificaciones del club se guardan localmente.</td></tr>
 </tbody></table></div></section>
 <section><h2>AURA · Carrera</h2><div class="wrap"><table><thead><tr><th scope="col">N.º</th><th scope="col">Mejora</th><th scope="col">Estado</th><th scope="col">Detalle</th></tr></thead><tbody>
 <tr><td>71</td><th scope="row">Universo persistente</th><td><span class="E">Existente</span></td><td>Calendarios, presupuestos, plantillas y temporadas.</td></tr>
-<tr><td>72</td><th scope="row">Ascensos y descensos</th><td><span class="P">Parcial</span></td><td>DREAM los incorpora. Queda el movimiento entre ligas en AURA.</td></tr>
+<tr><td>72</td><th scope="row">Ascensos y descensos</th><td><span class="N">Implementada</span></td><td>Liga AURA Oro y Plata intercambian dos clubes al final de la temporada.</td></tr>
 <tr><td>73</td><th scope="row">Calendarios dinámicos</th><td><span class="E">Existente</span></td><td>Según competición y temporada.</td></tr>
 <tr><td>74</td><th scope="row">Competiciones internacionales</th><td><span class="E">Existente</span></td><td>Copas integradas en carrera.</td></tr>
 <tr><td>75</td><th scope="row">Champions, Libertadores y Sudamericana</th><td><span class="E">Existente</span></td><td>Competiciones de clubes jugables.</td></tr>
 <tr><td>76</td><th scope="row">Negociaciones avanzadas</th><td><span class="E">Existente</span></td><td>Fichajes, cesiones y renovaciones.</td></tr>
-<tr><td>77</td><th scope="row">Cláusulas y primas</th><td><span class="P">Parcial</span></td><td>Términos de contrato existentes. Quedan cláusulas adicionales.</td></tr>
-<tr><td>78</td><th scope="row">Agentes en Carrera AURA</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>79</td><th scope="row">Noticias dinámicas</th><td><span class="N">Nueva</span></td><td>Prensa, vestuario y objetivos generan noticias.</td></tr>
-<tr><td>80</td><th scope="row">Ruedas de prensa</th><td><span class="N">Nueva</span></td><td>Tres respuestas con efectos deportivos.</td></tr>
-<tr><td>81</td><th scope="row">Relación con jugadores</th><td><span class="N">Nueva</span></td><td>Respuesta y minutos influyen en la moral.</td></tr>
-<tr><td>82</td><th scope="row">Solicitudes de traspaso</th><td><span class="P">Parcial</span></td><td>Las reservas piden minutos. Quedan las peticiones de venta.</td></tr>
+<tr><td>77</td><th scope="row">Cláusulas y primas</th><td><span class="N">Implementada</span></td><td>Contratos con primas de fichaje y gol, comisión y cláusulas conservadas en la partida.</td></tr>
+<tr><td>78</td><th scope="row">Agentes en Carrera AURA</th><td><span class="N">Implementada</span></td><td>Cada negociación muestra un representante ficticio. Las comisiones forman parte del contrato.</td></tr>
+<tr><td>79</td><th scope="row">Noticias dinámicas</th><td><span class="N">Implementada</span></td><td>Prensa, vestuario y objetivos generan noticias.</td></tr>
+<tr><td>80</td><th scope="row">Ruedas de prensa</th><td><span class="N">Implementada</span></td><td>Tres respuestas con efectos deportivos.</td></tr>
+<tr><td>81</td><th scope="row">Relación con jugadores</th><td><span class="N">Implementada</span></td><td>Respuesta y minutos influyen en la moral.</td></tr>
+<tr><td>82</td><th scope="row">Solicitudes de traspaso</th><td><span class="N">Implementada</span></td><td>Los jugadores con baja moral pueden pedir un traspaso. La directiva permite hablar con ellos o buscar una salida.</td></tr>
 <tr><td>83</td><th scope="row">Talentos procedurales</th><td><span class="E">Existente</span></td><td>Canteranos generados durante la carrera.</td></tr>
 <tr><td>84</td><th scope="row">Ojeadores internacionales</th><td><span class="E">Existente</span></td><td>Red de scouting de AURA.</td></tr>
 <tr><td>85</td><th scope="row">Entrenamientos personalizados</th><td><span class="E">Existente</span></td><td>Planificación y preparación.</td></tr>
 <tr><td>86</td><th scope="row">Media y potencial</th><td><span class="E">Existente</span></td><td>Progresión de cantera y rendimiento.</td></tr>
-<tr><td>87</td><th scope="row">Movimientos de entrenadores rivales</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>88</td><th scope="row">Economía realista</th><td><span class="P">Parcial</span></td><td>Presupuesto, contratos y salarios. Queda ampliar la economía global.</td></tr>
-<tr><td>89</td><th scope="row">Objetivos de la directiva</th><td><span class="N">Nueva</span></td><td>Meta de victorias y prima al completarla.</td></tr>
-<tr><td>90</td><th scope="row">Estrategias de mercado de clubes</th><td><span class="P">Parcial</span></td><td>Precios y términos dependen del club. Quedan más estrategias autónomas.</td></tr>
-<tr><td>91</td><th scope="row">Ofertas para dirigir selecciones</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>92</td><th scope="row">Mundiales y torneos internacionales</th><td><span class="P">Parcial</span></td><td>Mundial de DREAM jugable. Queda integrarlo en Carrera AURA.</td></tr>
+<tr><td>87</td><th scope="row">Movimientos de entrenadores rivales</th><td><span class="N">Implementada</span></td><td>Al terminar la temporada, cambia el cuerpo técnico de clubes con malos resultados.</td></tr>
+<tr><td>88</td><th scope="row">Economía realista</th><td><span class="P">Parcial</span></td><td>Ingresos de estadio, costes de operación y presupuestos de clubes rivales. Quedan más factores de economía global.</td></tr>
+<tr><td>89</td><th scope="row">Objetivos de la directiva</th><td><span class="N">Implementada</span></td><td>Meta de victorias y prima al completarla.</td></tr>
+<tr><td>90</td><th scope="row">Estrategias de mercado de clubes</th><td><span class="N">Implementada</span></td><td>Los clubes rivales compran por necesidades de plantilla con estrategias de cantera, inversión o ventas.</td></tr>
+<tr><td>91</td><th scope="row">Ofertas para dirigir selecciones</th><td><span class="N">Implementada</span></td><td>Las selecciones envían ofertas a la directiva según las victorias del club. Se conserva la carrera del equipo.</td></tr>
+<tr><td>92</td><th scope="row">Mundiales y torneos internacionales</th><td><span class="N">Implementada</span></td><td>Mundial de selecciones jugable desde Carrera AURA. DREAM conserva su Mundial independiente.</td></tr>
 <tr><td>93</td><th scope="row">Ceremonias de premios</th><td><span class="E">Existente</span></td><td>Gala y premios de carrera.</td></tr>
 <tr><td>94</td><th scope="row">Premio al futbolista del año</th><td><span class="E">Existente</span></td><td>Reconocimiento anual.</td></tr>
 <tr><td>95</td><th scope="row">Historial de temporadas</th><td><span class="E">Existente</span></td><td>Resultados y competiciones anteriores.</td></tr>
-<tr><td>96</td><th scope="row">Museo de trofeos</th><td><span class="P">Parcial</span></td><td>Palmarés navegable. Queda el museo 3D.</td></tr>
+<tr><td>96</td><th scope="row">Museo de trofeos</th><td><span class="P">Parcial</span></td><td>Galería de trofeos y récords en Carrera. Falta un museo tridimensional navegable.</td></tr>
 <tr><td>97</td><th scope="row">Carrera de jugador</th><td><span class="E">Existente</span></td><td>Progresión como futbolista.</td></tr>
-<tr><td>98</td><th scope="row">Decisiones personales</th><td><span class="P">Parcial</span></td><td>Decisiones deportivas existentes. Quedan más opciones fuera del campo.</td></tr>
-<tr><td>99</td><th scope="row">Partidos históricos en Carrera AURA</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>100</td><th scope="row">Más de 30 temporadas</th><td><span class="P">Parcial</span></td><td>El calendario lo admite. Falta verificar una carrera completa de esa duración.</td></tr>
+<tr><td>98</td><th scope="row">Decisiones personales</th><td><span class="N">Implementada</span></td><td>En Carrera de jugador, las decisiones de descanso, práctica y cantera cambian energía, forma o moral.</td></tr>
+<tr><td>99</td><th scope="row">Partidos históricos en Carrera AURA</th><td><span class="N">Implementada</span></td><td>Dos escenarios históricos jugables en Carrera con marcador de partida ilustrativo y selecciones de referencia.</td></tr>
+<tr><td>100</td><th scope="row">Más de 30 temporadas</th><td><span class="N">Implementada</span></td><td>Guardado y calendario probados durante 35 temporadas simuladas con cambios de división.</td></tr>
 </tbody></table></div></section>
 <section><h2>DREAM · Diseño y experiencia</h2><div class="wrap"><table><thead><tr><th scope="col">N.º</th><th scope="col">Mejora</th><th scope="col">Estado</th><th scope="col">Detalle</th></tr></thead><tbody>
 <tr><td>101</td><th scope="row">Menú celeste</th><td><span class="E">Existente</span></td><td>Tema por defecto.</td></tr>
 <tr><td>102</td><th scope="row">Inicio interactivo</th><td><span class="E">Existente</span></td><td>Accesos a partidos, carrera, copas y gestión.</td></tr>
-<tr><td>103</td><th scope="row">Transiciones</th><td><span class="P">Parcial</span></td><td>Transiciones de botones. Quedan cambios fluidos entre todas las vistas.</td></tr>
-<tr><td>104</td><th scope="row">Plantilla con perspectiva</th><td><span class="N">Nueva</span></td><td>Tablero inclinado con puestos editables.</td></tr>
-<tr><td>105</td><th scope="row">Jugadores animados en inicio</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>106</td><th scope="row">Fondos según competición</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>107</td><th scope="row">Centro de noticias personalizado</th><td><span class="N">Nueva</span></td><td>Resumen de último resultado, movimiento de plantilla y copa ganada.</td></tr>
-<tr><td>108</td><th scope="row">Sonidos de navegación</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>109</td><th scope="row">Tema oscuro opcional</th><td><span class="N">Nueva</span></td><td>Disponible en el editor de identidad.</td></tr>
+<tr><td>103</td><th scope="row">Transiciones</th><td><span class="N">Implementada</span></td><td>Las vistas de DREAM cambian con transiciones breves y respetan la preferencia de movimiento reducido.</td></tr>
+<tr><td>104</td><th scope="row">Plantilla con perspectiva</th><td><span class="N">Implementada</span></td><td>Tablero inclinado con puestos editables.</td></tr>
+<tr><td>105</td><th scope="row">Jugadores animados en inicio</th><td><span class="P">Parcial</span></td><td>El inicio muestra un retrato animado del jugador destacado. Falta la animación corporal completa.</td></tr>
+<tr><td>106</td><th scope="row">Fondos según competición</th><td><span class="N">Implementada</span></td><td>Fondos que cambian según la competición. Diseño celeste y modo oscuro disponibles.</td></tr>
+<tr><td>107</td><th scope="row">Centro de noticias personalizado</th><td><span class="N">Implementada</span></td><td>Resumen de último resultado, movimiento de plantilla y copa ganada.</td></tr>
+<tr><td>108</td><th scope="row">Sonidos de navegación</th><td><span class="N">Implementada</span></td><td>Sonidos de navegación opcionales en Identidad de tu club.</td></tr>
+<tr><td>109</td><th scope="row">Tema oscuro opcional</th><td><span class="N">Implementada</span></td><td>Disponible en el editor de identidad.</td></tr>
 <tr><td>110</td><th scope="row">Diseño adaptable</th><td><span class="E">Existente</span></td><td>Menús adaptados a pantallas pequeñas.</td></tr>
 <tr><td>111</td><th scope="row">Mandos PlayStation y Xbox</th><td><span class="E">Existente</span></td><td>Entrada estándar en los partidos.</td></tr>
-<tr><td>112</td><th scope="row">Controles de teclado configurables</th><td><span class="N">Nueva</span></td><td>Teclas de pase, tiro, pase alto, entrada y cambio de jugador.</td></tr>
-<tr><td>113</td><th scope="row">Tamaño de botones</th><td><span class="N">Nueva</span></td><td>Tres tamaños para los controles táctiles.</td></tr>
-<tr><td>114</td><th scope="row">Accesos rápidos</th><td><span class="P">Parcial</span></td><td>Enlaces entre secciones. Queda la personalización.</td></tr>
-<tr><td>115</td><th scope="row">Tutoriales interactivos</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>116</td><th scope="row">Pantalla de carga con estadísticas</th><td><span class="N">Nueva</span></td><td>Temporada y saldo de la partida mientras se carga el catálogo.</td></tr>
-<tr><td>117</td><th scope="row">Animación de ascenso</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>118</td><th scope="row">Perfil personalizable</th><td><span class="P">Parcial</span></td><td>Usuario e identidad de club. Quedan avatar y perfil social.</td></tr>
-<tr><td>119</td><th scope="row">Galería de logros</th><td><span class="P">Parcial</span></td><td>Palmarés y estadísticas. Queda la galería completa.</td></tr>
-<tr><td>120</td><th scope="row">Actividad y progreso</th><td><span class="N">Nueva</span></td><td>Estadísticas de plantilla, competiciones y presencia de cuenta.</td></tr>
+<tr><td>112</td><th scope="row">Controles de teclado configurables</th><td><span class="N">Implementada</span></td><td>Teclas de pase, tiro, pase alto, entrada y cambio de jugador.</td></tr>
+<tr><td>113</td><th scope="row">Tamaño de botones</th><td><span class="N">Implementada</span></td><td>Tres tamaños para los controles táctiles.</td></tr>
+<tr><td>114</td><th scope="row">Accesos rápidos</th><td><span class="N">Implementada</span></td><td>Acceso rápido configurable o sugerido según las secciones más visitadas.</td></tr>
+<tr><td>115</td><th scope="row">Tutoriales interactivos</th><td><span class="N">Implementada</span></td><td>Tutorial con pasos en Plantilla y una práctica real de remate.</td></tr>
+<tr><td>116</td><th scope="row">Pantalla de carga con estadísticas</th><td><span class="N">Implementada</span></td><td>Temporada y saldo de la partida mientras se carga el catálogo.</td></tr>
+<tr><td>117</td><th scope="row">Animación de ascenso</th><td><span class="N">Implementada</span></td><td>Celebración visual de ascenso con la división ganada y su recompensa.</td></tr>
+<tr><td>118</td><th scope="row">Perfil personalizable</th><td><span class="P">Parcial</span></td><td>Color de perfil, identidad, preferencias y acceso rápido guardados. Queda el perfil social.</td></tr>
+<tr><td>119</td><th scope="row">Galería de logros</th><td><span class="N">Implementada</span></td><td>Galería de copas, hitos, ascensos, rendimiento y jugadores retirados.</td></tr>
+<tr><td>120</td><th scope="row">Actividad y progreso</th><td><span class="N">Implementada</span></td><td>Estadísticas de plantilla, competiciones y presencia de cuenta.</td></tr>
 </tbody></table></div></section>
 <section><h2>DREAM · Construcción de club</h2><div class="wrap"><table><thead><tr><th scope="col">N.º</th><th scope="col">Mejora</th><th scope="col">Estado</th><th scope="col">Detalle</th></tr></thead><tbody>
 <tr><td>121</td><th scope="row">Crear club</th><td><span class="E">Existente</span></td><td>Carrera nueva con plantilla y capitán elegible.</td></tr>
-<tr><td>122</td><th scope="row">Editor de escudos</th><td><span class="P">Parcial</span></td><td>Selección de forma y color. Queda el editor por capas.</td></tr>
-<tr><td>123</td><th scope="row">Diseñador de uniformes</th><td><span class="P">Parcial</span></td><td>Dos colores personalizables. Quedan patrones editables.</td></tr>
-<tr><td>124</td><th scope="row">Colores de equipación</th><td><span class="N">Nueva</span></td><td>Principal y secundario se usan en los partidos.</td></tr>
-<tr><td>125</td><th scope="row">Ampliación por secciones</th><td><span class="N">Nueva</span></td><td>Cuatro tribunas mejorables con niveles independientes.</td></tr>
-<tr><td>126</td><th scope="row">Modelos de gradas</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>127</td><th scope="row">Césped y líneas personalizables</th><td><span class="X">Pendiente</span></td><td></td></tr>
+<tr><td>122</td><th scope="row">Editor de escudos</th><td><span class="N">Implementada</span></td><td>Editor por capas para forma, emblema y borde del escudo. Cambia el escudo visible del club.</td></tr>
+<tr><td>123</td><th scope="row">Diseñador de uniformes</th><td><span class="N">Implementada</span></td><td>Patrones de uniforme con previsualización y colores propios en el campo.</td></tr>
+<tr><td>124</td><th scope="row">Colores de equipación</th><td><span class="N">Implementada</span></td><td>Principal y secundario se usan en los partidos.</td></tr>
+<tr><td>125</td><th scope="row">Ampliación por secciones</th><td><span class="N">Implementada</span></td><td>Cuatro tribunas mejorables con niveles independientes.</td></tr>
+<tr><td>126</td><th scope="row">Modelos de gradas</th><td><span class="N">Implementada</span></td><td>La elección de anillo, tribunas rectas o terrazas cambia la arquitectura del estadio acelerado.</td></tr>
+<tr><td>127</td><th scope="row">Césped y líneas personalizables</th><td><span class="N">Implementada</span></td><td>Tres estilos de césped y tres colores de líneas aplicados al campo.</td></tr>
 <tr><td>128</td><th scope="row">Centro de entrenamiento</th><td><span class="E">Existente</span></td><td>Nivel y coste de sesiones.</td></tr>
-<tr><td>129</td><th scope="row">Instalaciones médicas</th><td><span class="N">Nueva</span></td><td>Reducen el coste de recuperación.</td></tr>
-<tr><td>130</td><th scope="row">Academia juvenil</th><td><span class="N">Nueva</span></td><td>Genera futbolistas con potencial y progresión.</td></tr>
-<tr><td>131</td><th scope="row">Oficinas</th><td><span class="N">Nueva</span></td><td>Gestionan instalaciones, contratos e ingresos.</td></tr>
-<tr><td>132</td><th scope="row">Patrocinadores</th><td><span class="N">Nueva</span></td><td>Tres contratos distintos por temporada.</td></tr>
-<tr><td>133</td><th scope="row">Asistencia e ingresos</th><td><span class="N">Nueva</span></td><td>Aforo, división y resultados afectan la taquilla.</td></tr>
-<tr><td>134</td><th scope="row">Nombre del estadio</th><td><span class="N">Nueva</span></td><td>Editable y guardado con tu club.</td></tr>
-<tr><td>135</td><th scope="row">Tienda oficial</th><td><span class="N">Nueva</span></td><td>Aumenta el ingreso de casa.</td></tr>
-<tr><td>136</td><th scope="row">Entrenadores por posición y habilidad</th><td><span class="N">Nueva</span></td><td>Especialidades y preparación de porteros.</td></tr>
-<tr><td>137</td><th scope="row">Reputación internacional</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>138</td><th scope="row">Aficionados que reaccionan</th><td><span class="P">Parcial</span></td><td>Reacción a goles y asistencia según el resultado.</td></tr>
-<tr><td>139</td><th scope="row">Rivalidad de clubes</th><td><span class="P">Parcial</span></td><td>Circuito y ascensos. Quedan rivalidades históricas.</td></tr>
-<tr><td>140</td><th scope="row">Ciudad deportiva interactiva</th><td><span class="X">Pendiente</span></td><td></td></tr>
+<tr><td>129</td><th scope="row">Instalaciones médicas</th><td><span class="N">Implementada</span></td><td>Reducen el coste de recuperación.</td></tr>
+<tr><td>130</td><th scope="row">Academia juvenil</th><td><span class="N">Implementada</span></td><td>Genera futbolistas con potencial y progresión.</td></tr>
+<tr><td>131</td><th scope="row">Oficinas</th><td><span class="N">Implementada</span></td><td>Gestionan instalaciones, contratos e ingresos.</td></tr>
+<tr><td>132</td><th scope="row">Patrocinadores</th><td><span class="N">Implementada</span></td><td>Tres contratos distintos por temporada.</td></tr>
+<tr><td>133</td><th scope="row">Asistencia e ingresos</th><td><span class="N">Implementada</span></td><td>Aforo, división y resultados afectan la taquilla.</td></tr>
+<tr><td>134</td><th scope="row">Nombre del estadio</th><td><span class="N">Implementada</span></td><td>Editable y guardado con tu club.</td></tr>
+<tr><td>135</td><th scope="row">Tienda oficial</th><td><span class="N">Implementada</span></td><td>Aumenta el ingreso de casa.</td></tr>
+<tr><td>136</td><th scope="row">Entrenadores por posición y habilidad</th><td><span class="N">Implementada</span></td><td>Especialidades y preparación de porteros.</td></tr>
+<tr><td>137</td><th scope="row">Reputación internacional</th><td><span class="N">Implementada</span></td><td>La reputación de copas internacionales se acumula y mejora la asistencia en casa.</td></tr>
+<tr><td>138</td><th scope="row">Aficionados que reaccionan</th><td><span class="N">Implementada</span></td><td>Los aficionados reaccionan al marcador, al nivel y a la reputación. La asistencia cuenta para la taquilla.</td></tr>
+<tr><td>139</td><th scope="row">Rivalidad de clubes</th><td><span class="N">Implementada</span></td><td>Historial de enfrentamientos, victorias y goles recibidos en Rivalidades del club.</td></tr>
+<tr><td>140</td><th scope="row">Ciudad deportiva interactiva</th><td><span class="N">Implementada</span></td><td>Ciudad deportiva navegable. Abre el estadio, la academia, el centro médico, el entrenamiento y la tienda.</td></tr>
 </tbody></table></div></section>
 <section><h2>DREAM · Fichajes y progresión</h2><div class="wrap"><table><thead><tr><th scope="col">N.º</th><th scope="col">Mejora</th><th scope="col">Estado</th><th scope="col">Detalle</th></tr></thead><tbody>
-<tr><td>141</td><th scope="row">Mercado</th><td><span class="P">Parcial</span></td><td>Ofertas, búsqueda, reserva, negociación, comparación y cesiones.</td></tr>
-<tr><td>142</td><th scope="row">Jugadores secretos con pistas</th><td><span class="X">Pendiente</span></td><td></td></tr>
+<tr><td>141</td><th scope="row">Mercado</th><td><span class="N">Implementada</span></td><td>Mercado de fichajes de DREAM con ofertas, comparación, reservas, negociación, cesiones y analista.</td></tr>
+<tr><td>142</td><th scope="row">Jugadores secretos con pistas</th><td><span class="N">Implementada</span></td><td>El ojeador muestra pistas de nacionalidad, edad, posición y atributos antes de revelar el jugador.</td></tr>
 <tr><td>143</td><th scope="row">Agentes por categorías</th><td><span class="E">Existente</span></td><td>Tres niveles de precio y media.</td></tr>
-<tr><td>144</td><th scope="row">Ojeadores y probabilidades</th><td><span class="P">Parcial</span></td><td>Rangos visibles. Queda la distribución por carta.</td></tr>
-<tr><td>145</td><th scope="row">Fichajes especiales con reloj</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>146</td><th scope="row">Negociaciones directas</th><td><span class="N">Nueva</span></td><td>Oferta y aceptación según el valor de reserva.</td></tr>
-<tr><td>147</td><th scope="row">Cesiones</th><td><span class="N">Nueva</span></td><td>Duran cuatro jornadas y se cierran automáticamente.</td></tr>
+<tr><td>144</td><th scope="row">Ojeadores y probabilidades</th><td><span class="N">Implementada</span></td><td>Probabilidad por media y por candidato según el catálogo disponible y la posición filtrada.</td></tr>
+<tr><td>145</td><th scope="row">Fichajes especiales con reloj</th><td><span class="N">Implementada</span></td><td>Oferta especial diaria del mercado con reloj y límite por ventana.</td></tr>
+<tr><td>146</td><th scope="row">Negociaciones directas</th><td><span class="N">Implementada</span></td><td>Oferta y aceptación según el valor de reserva.</td></tr>
+<tr><td>147</td><th scope="row">Cesiones</th><td><span class="N">Implementada</span></td><td>Duran cuatro jornadas y se cierran automáticamente.</td></tr>
 <tr><td>148</td><th scope="row">Favoritos</th><td><span class="E">Existente</span></td><td>Lista de seguimiento.</td></tr>
-<tr><td>149</td><th scope="row">Comparativas</th><td><span class="N">Nueva</span></td><td>Compara atributos del objetivo con tus titulares.</td></tr>
-<tr><td>150</td><th scope="row">Entrenadores especializados</th><td><span class="N">Nueva</span></td><td>Velocidad, defensa, técnica y resistencia.</td></tr>
+<tr><td>149</td><th scope="row">Comparativas</th><td><span class="N">Implementada</span></td><td>Compara atributos del objetivo con tus titulares.</td></tr>
+<tr><td>150</td><th scope="row">Entrenadores especializados</th><td><span class="N">Implementada</span></td><td>Velocidad, defensa, técnica y resistencia.</td></tr>
 <tr><td>151</td><th scope="row">Mejoras específicas</th><td><span class="E">Existente</span></td><td>Sesiones por atributos.</td></tr>
-<tr><td>152</td><th scope="row">Habilidades especiales desbloqueables</th><td><span class="X">Pendiente</span></td><td></td></tr>
+<tr><td>152</td><th scope="row">Habilidades especiales desbloqueables</th><td><span class="N">Implementada</span></td><td>Especialidades ganadas con partidos y fichas mejoran atributos reales durante el juego.</td></tr>
 <tr><td>153</td><th scope="row">Diseños propios de cartas</th><td><span class="E">Existente</span></td><td>Cartas y ficha de DREAM.</td></tr>
-<tr><td>154</td><th scope="row">Jóvenes de alto potencial</th><td><span class="N">Nueva</span></td><td>Canteranos generados con potencial individual.</td></tr>
-<tr><td>155</td><th scope="row">Retiro y regeneración</th><td><span class="P">Parcial</span></td><td>La cantera crece cada temporada. Queda el retiro de la base DREAM.</td></tr>
-<tr><td>156</td><th scope="row">Historial de fichajes y ventas</th><td><span class="N">Nueva</span></td><td>Compras, ventas, agentes, cesiones y cantera.</td></tr>
-<tr><td>157</td><th scope="row">Goles, asistencias y partidos</th><td><span class="N">Nueva</span></td><td>Registros de encuentros completados.</td></tr>
-<tr><td>158</td><th scope="row">Rendimiento de plantilla</th><td><span class="N">Nueva</span></td><td>Estadísticas por futbolista.</td></tr>
+<tr><td>154</td><th scope="row">Jóvenes de alto potencial</th><td><span class="N">Implementada</span></td><td>Canteranos generados con potencial individual.</td></tr>
+<tr><td>155</td><th scope="row">Retiro y regeneración</th><td><span class="N">Implementada</span></td><td>Cuando un veterano cumple la edad, puedes elegir su retiro y ascender un juvenil en su puesto.</td></tr>
+<tr><td>156</td><th scope="row">Historial de fichajes y ventas</th><td><span class="N">Implementada</span></td><td>Compras, ventas, agentes, cesiones y cantera.</td></tr>
+<tr><td>157</td><th scope="row">Goles, asistencias y partidos</th><td><span class="N">Implementada</span></td><td>Registros de encuentros completados.</td></tr>
+<tr><td>158</td><th scope="row">Rendimiento de plantilla</th><td><span class="N">Implementada</span></td><td>Estadísticas por futbolista.</td></tr>
 <tr><td>159</td><th scope="row">Recompensas deportivas</th><td><span class="E">Existente</span></td><td>Desafíos, hitos y ruta de premios.</td></tr>
-<tr><td>160</td><th scope="row">Equilibrio de la economía</th><td><span class="P">Parcial</span></td><td>Costes y recompensas acotadas. Falta medir temporadas largas.</td></tr>
+<tr><td>160</td><th scope="row">Equilibrio de la economía</th><td><span class="P">Parcial</span></td><td>Recompensas, gastos y asistencia limitados por modo. Queda la evaluación de la economía con más volumen de juego.</td></tr>
 </tbody></table></div></section>
 <section><h2>DREAM · Modos jugables</h2><div class="wrap"><table><thead><tr><th scope="col">N.º</th><th scope="col">Mejora</th><th scope="col">Estado</th><th scope="col">Detalle</th></tr></thead><tbody>
 <tr><td>161</td><th scope="row">Dream Career</th><td><span class="E">Existente</span></td><td>Ocho divisiones y temporadas.</td></tr>
-<tr><td>162</td><th scope="row">Dream Live</th><td><span class="X">Pendiente</span></td><td>Requiere infraestructura multijugador compatible.</td></tr>
-<tr><td>163</td><th scope="row">Dream Champions</th><td><span class="N">Nueva</span></td><td>Copa jugable de dieciséis clubes.</td></tr>
-<tr><td>164</td><th scope="row">Dream World Cup</th><td><span class="N">Nueva</span></td><td>Dieciséis selecciones y once nacional.</td></tr>
-<tr><td>165</td><th scope="row">Dream Draft</th><td><span class="N">Nueva</span></td><td>Once temporal y cuatro eliminatorias.</td></tr>
-<tr><td>166</td><th scope="row">Dream Street</th><td><span class="N">Nueva</span></td><td>Partidos de barrio contra IA.</td></tr>
-<tr><td>167</td><th scope="row">Cinco contra cinco</th><td><span class="N">Nueva</span></td><td>Diez jugadores y reglas de calle.</td></tr>
-<tr><td>168</td><th scope="row">Penaltis competitivos</th><td><span class="P">Parcial</span></td><td>Tanda contra IA guardada. Queda el juego entre usuarios.</td></tr>
-<tr><td>169</td><th scope="row">Tiros libres</th><td><span class="N">Nueva</span></td><td>Cinco retos con barrera y ajustes de trayectoria.</td></tr>
+<tr><td>162</td><th scope="row">Dream Live</th><td><span class="P">Parcial</span></td><td>Dream Live enfrenta cuentas reales en fútbol táctico por turnos y tandas. Falta el partido 3D en directo.</td></tr>
+<tr><td>163</td><th scope="row">Dream Champions</th><td><span class="N">Implementada</span></td><td>Copa jugable de dieciséis clubes.</td></tr>
+<tr><td>164</td><th scope="row">Dream World Cup</th><td><span class="N">Implementada</span></td><td>Dieciséis selecciones y once nacional.</td></tr>
+<tr><td>165</td><th scope="row">Dream Draft</th><td><span class="N">Implementada</span></td><td>Once temporal y cuatro eliminatorias.</td></tr>
+<tr><td>166</td><th scope="row">Dream Street</th><td><span class="N">Implementada</span></td><td>Partidos de barrio contra IA.</td></tr>
+<tr><td>167</td><th scope="row">Cinco contra cinco</th><td><span class="N">Implementada</span></td><td>Diez jugadores y reglas de calle.</td></tr>
+<tr><td>168</td><th scope="row">Penaltis competitivos</th><td><span class="N">Implementada</span></td><td>Penaltis contra otras cuentas con acciones simultáneas y clasificación.</td></tr>
+<tr><td>169</td><th scope="row">Tiros libres</th><td><span class="N">Implementada</span></td><td>Cinco retos con barrera y ajustes de trayectoria.</td></tr>
 <tr><td>170</td><th scope="row">Eliminatorias</th><td><span class="E">Existente</span></td><td>Partidos y cuadros por rondas.</td></tr>
-<tr><td>171</td><th scope="row">Eventos con plantillas equilibradas</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>172</td><th scope="row">Supervivencia</th><td><span class="N">Nueva</span></td><td>Seis rivales con aumento de dificultad.</td></tr>
-<tr><td>173</td><th scope="row">Reglas especiales</th><td><span class="P">Parcial</span></td><td>Calle, supervivencia y escenarios. Queda el editor de reglas.</td></tr>
-<tr><td>174</td><th scope="row">Remontadas históricas</th><td><span class="P">Parcial</span></td><td>Hay un escenario ficticio. Quedan partidos históricos.</td></tr>
-<tr><td>175</td><th scope="row">Cooperativo con amigos</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>176</td><th scope="row">Ligas privadas</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>177</td><th scope="row">Torneos comunitarios</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>178</td><th scope="row">Clasificaciones mundiales reales</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>179</td><th scope="row">Espectador en directo</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>180</td><th scope="row">Entrenamiento libre</th><td><span class="P">Parcial</span></td><td>Amistoso y tiros libres. Queda una práctica libre completa.</td></tr>
+<tr><td>171</td><th scope="row">Eventos con plantillas equilibradas</th><td><span class="N">Implementada</span></td><td>Las salas tácticas clasificatorias y el reto local de 77 GRL ofrecen condiciones equilibradas.</td></tr>
+<tr><td>172</td><th scope="row">Supervivencia</th><td><span class="N">Implementada</span></td><td>Seis rivales con aumento de dificultad.</td></tr>
+<tr><td>173</td><th scope="row">Reglas especiales</th><td><span class="N">Implementada</span></td><td>Editor de duración y nivel, gol de oro, plantillas equilibradas y remontada.</td></tr>
+<tr><td>174</td><th scope="row">Remontadas históricas</th><td><span class="N">Implementada</span></td><td>Remontadas de Salvador 2014 y Suwon 2002, jugables con selecciones actuales.</td></tr>
+<tr><td>175</td><th scope="row">Cooperativo con amigos</th><td><span class="N">Implementada</span></td><td>Salas de dos contra dos con un rol ofensivo y otro defensivo por equipo.</td></tr>
+<tr><td>176</td><th scope="row">Ligas privadas</th><td><span class="N">Implementada</span></td><td>Ligas privadas por invitación, calendario de todos contra todos y tabla que sale de los partidos.</td></tr>
+<tr><td>177</td><th scope="row">Torneos comunitarios</th><td><span class="N">Implementada</span></td><td>El panel autorizado abre torneos comunitarios, inscripciones y cuadros de eliminación.</td></tr>
+<tr><td>178</td><th scope="row">Clasificaciones mundiales reales</th><td><span class="N">Implementada</span></td><td>Clasificaciones semanal e histórica a partir de los resultados verificados de Dream Live.</td></tr>
+<tr><td>179</td><th scope="row">Espectador en directo</th><td><span class="N">Implementada</span></td><td>Espectador con invitación para ver marcadores y jugadas de Dream Live mientras ocurren.</td></tr>
+<tr><td>180</td><th scope="row">Entrenamiento libre</th><td><span class="N">Implementada</span></td><td>Campo de práctica de remate con portero, repetición de intentos y récord local.</td></tr>
 </tbody></table></div></section>
 <section><h2>Tecnología de AURA y DREAM</h2><div class="wrap"><table><thead><tr><th scope="col">N.º</th><th scope="col">Mejora</th><th scope="col">Estado</th><th scope="col">Detalle</th></tr></thead><tbody>
-<tr><td>181</td><th scope="row">Comentaristas</th><td><span class="N">Nueva</span></td><td>Responden a eventos del partido.</td></tr>
-<tr><td>182</td><th scope="row">Español e inglés</th><td><span class="N">Nueva</span></td><td>Voces disponibles en el navegador.</td></tr>
-<tr><td>183</td><th scope="row">Asistente táctico con IA</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>184</td><th scope="row">Analista virtual de fichajes</th><td><span class="X">Pendiente</span></td><td></td></tr>
-<tr><td>185</td><th scope="row">Resumen del encuentro</th><td><span class="N">Nueva</span></td><td>Marcador y acciones registradas en AURA.</td></tr>
-<tr><td>186</td><th scope="row">Compartir jugadas</th><td><span class="P">Parcial</span></td><td>Se comparte el texto. Queda exportar video.</td></tr>
-<tr><td>187</td><th scope="row">Copias en la nube</th><td><span class="N">Nueva</span></td><td>Carrera, Ultimate Team y DREAM por separado.</td></tr>
-<tr><td>188</td><th scope="row">Registro e inicio de sesión</th><td><span class="N">Nueva</span></td><td>Se aceptan espacios y tildes y se puede configurar una clave.</td></tr>
-<tr><td>189</td><th scope="row">Progreso en otro dispositivo</th><td><span class="N">Nueva</span></td><td>Inicio de sesión y restauración explícita del modo.</td></tr>
-<tr><td>190</td><th scope="row">Apple Silicon</th><td><span class="P">Parcial</span></td><td>Perfil fluido existente. Falta medir en tu Mac.</td></tr>
+<tr><td>181</td><th scope="row">Comentaristas</th><td><span class="N">Implementada</span></td><td>Responden a eventos del partido.</td></tr>
+<tr><td>182</td><th scope="row">Español e inglés</th><td><span class="N">Implementada</span></td><td>Voces disponibles en el navegador.</td></tr>
+<tr><td>183</td><th scope="row">Asistente táctico con IA</th><td><span class="N">Implementada</span></td><td>Asistente táctico por reglas basado en marcador, tiros, posesión y pases. Permite aplicar el plan.</td></tr>
+<tr><td>184</td><th scope="row">Analista virtual de fichajes</th><td><span class="N">Implementada</span></td><td>Analista de fichajes que compara cada puesto con el presupuesto y el mercado disponibles.</td></tr>
+<tr><td>185</td><th scope="row">Resumen del encuentro</th><td><span class="N">Implementada</span></td><td>Marcador y acciones registradas en AURA.</td></tr>
+<tr><td>186</td><th scope="row">Compartir jugadas</th><td><span class="N">Implementada</span></td><td>Desde el final del partido puedes compartir el resultado y exportar un clip si el navegador admite grabación.</td></tr>
+<tr><td>187</td><th scope="row">Copias en la nube</th><td><span class="N">Implementada</span></td><td>Carrera, Ultimate Team y DREAM por separado.</td></tr>
+<tr><td>188</td><th scope="row">Registro e inicio de sesión</th><td><span class="N">Implementada</span></td><td>Se aceptan espacios y tildes y se puede configurar una clave.</td></tr>
+<tr><td>189</td><th scope="row">Progreso en otro dispositivo</th><td><span class="N">Implementada</span></td><td>Inicio de sesión y restauración explícita del modo.</td></tr>
+<tr><td>190</td><th scope="row">Apple Silicon</th><td><span class="P">Parcial</span></td><td>Perfil fluido con detalle adaptativo y contador en partido. Queda medir en el Mac con Apple Silicon.</td></tr>
 <tr><td>191</td><th scope="row">Ajustes gráficos</th><td><span class="E">Existente</span></td><td>Bajo, medio, alto, ultra y fluido.</td></tr>
-<tr><td>192</td><th scope="row">Usuarios conectados</th><td><span class="N">Nueva</span></td><td>Cuentas con actividad de los últimos 45 segundos.</td></tr>
-<tr><td>193</td><th scope="row">Activos por día</th><td><span class="N">Nueva</span></td><td>Usuarios activos según hora de Ecuador.</td></tr>
+<tr><td>192</td><th scope="row">Usuarios conectados</th><td><span class="N">Implementada</span></td><td>Cuentas con actividad de los últimos 45 segundos.</td></tr>
+<tr><td>193</td><th scope="row">Activos por día</th><td><span class="N">Implementada</span></td><td>Usuarios activos según hora de Ecuador.</td></tr>
 <tr><td>194</td><th scope="row">Admin con autenticación</th><td><span class="E">Existente</span></td><td>Sesión desde navegador autorizado.</td></tr>
-<tr><td>195</td><th scope="row">Añadir y quitar monedas</th><td><span class="N">Nueva</span></td><td>Por usuario, modo y cantidad.</td></tr>
+<tr><td>195</td><th scope="row">Añadir y quitar monedas</th><td><span class="N">Implementada</span></td><td>Por usuario, modo y cantidad.</td></tr>
 <tr><td>196</td><th scope="row">Gestión individual de jugadores</th><td><span class="E">Existente</span></td><td>Retiro selectivo desde el panel.</td></tr>
 <tr><td>197</td><th scope="row">Canje desactivado</th><td><span class="E">Existente</span></td><td>La versión actual no carga módulos de canje.</td></tr>
-<tr><td>198</td><th scope="row">Registro y restauración</th><td><span class="N">Nueva</span></td><td>Acciones nuevas y restauración al sincronizar el club.</td></tr>
-<tr><td>199</td><th scope="row">Pruebas automatizadas</th><td><span class="N">Nueva</span></td><td>Cuenta, nube, economía, clima y modos.</td></tr>
-<tr><td>200</td><th scope="row">AURA Hub</th><td><span class="N">Nueva</span></td><td>Un enlace y usuario con partidas y economías independientes.</td></tr>
+<tr><td>198</td><th scope="row">Registro y restauración</th><td><span class="N">Implementada</span></td><td>Acciones nuevas y restauración al sincronizar el club.</td></tr>
+<tr><td>199</td><th scope="row">Pruebas automatizadas</th><td><span class="N">Implementada</span></td><td>Cuenta, nube, economía, clima y modos.</td></tr>
+<tr><td>200</td><th scope="row">AURA Hub</th><td><span class="N">Implementada</span></td><td>Un enlace y usuario con partidas y economías independientes.</td></tr>
 </tbody></table></div></section>
 </main></body></html>

@@ -87,8 +87,8 @@
   }
   function offerContract(game,deal,terms){
     if(deal.stage!=="contract")return {error:"Esta operación no está en la fase de contrato."};
-    const {wage,years,role,bonus,agent,releaseClause}=terms;
-    if(![wage,bonus,agent,releaseClause].every(validMoney)||wage<1||!Number.isInteger(years)||years<1||years>5||!Squad.roles.includes(role))return {error:"Revisa los importes, el rol y la duración de 1 a 5 años."};
+    const {wage,years,role,bonus,agent,releaseClause,performanceBonus=0}=terms;
+    if(![wage,bonus,agent,releaseClause,performanceBonus].every(validMoney)||performanceBonus>Math.min(50000,wage*2)||wage<1||!Number.isInteger(years)||years<1||years>5||!Squad.roles.includes(role))return {error:"Revisa los importes, el rol y la duración de 1 a 5 años."};
     const costs=contractCosts(game,deal,terms);
     if(costs.upfront>game.budget)return {error:"La suma de traspaso, prima y comisión supera tu presupuesto."};
     if(costs.weekly>game.wageBudget)return {error:"El sueldo supera el margen salarial de la plantilla."};
@@ -135,7 +135,7 @@
         p.sellOnClause=deal.sellOn?{club:deal.sourceId,percentage:deal.sellOn}:null;
       }
       Object.assign(p,{wage:deal.terms.wage,role:deal.terms.role,contractEnd:game.season+deal.terms.years,
-        releaseClause:deal.terms.releaseClause,morale:90,fitness:p.fitness??95});
+        releaseClause:deal.terms.releaseClause,performanceBonus:deal.terms.performanceBonus??0,morale:90,fitness:p.fitness??95});
       deal.stage=deal.mode==="renew"?"renewed":"signed";deal.paid=costs.upfront;
     }
     Squad.ensure(game);game.transactions.push({id:deal.id,playerId:deal.playerId,name:deal.player.name,mode:deal.mode,fee:deal.fee,paid:deal.paid||0,net:deal.net||0,season:game.season,round:game.round});

@@ -457,7 +457,12 @@
       u.flashbackEarned=(u.flashbackEarned||0)+coins;
     }
     if(mode==='battles')u.battlePoints+=Math.round((won?900:drew?450:250)*difficulty)+Math.min(5,result.home)*40;
-    if(mode==='divisions'){u.divisionPoints+=won?3:drew?1:0;if(u.divisionPoints>=9&&u.division>1){u.division--;u.divisionPoints-=9;u.coins+=1500;}}
+    if(mode==='divisions'){
+      u.divisionPoints+=won?3:drew?1:0;
+      u.divisionGames=(Number.isInteger(u.divisionGames)?u.divisionGames:0)+1;
+      if(u.divisionPoints>=9&&u.division>1){u.division--;u.divisionPoints=0;u.divisionGames=0;u.coins+=1500;}
+      else if(u.divisionGames>=6){if(u.divisionPoints<6&&u.division<10)u.division++;u.divisionGames=0;u.divisionPoints=0;}
+    }
     if(opponent&&typeof opponent==="string"&&["battles","divisions",flashback.id].includes(mode)){
       const history=u.recentMatches||[];
       u.recentMatches=[{opponent:opponent.slice(0,100),mode,home:result.home,away:result.away,coins},...history].slice(0,8);

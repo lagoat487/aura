@@ -33,6 +33,14 @@
     },
   ];
 
+  const pool=definitions[1].clubIds;
+  function divisions(id,name,indices){
+    return {id,name,country:"AURA",referenceSeason:null,clubIds:indices.map(i=>pool[i]),
+      points:{win:3,draw:1,loss:0},tieBreak:"goal-difference"};
+  }
+  definitions.push(divisions("aura-oro","Liga AURA Oro",[0,1,2,3,8,9,10,11,14,15,17,18]));
+  definitions.push(divisions("aura-plata","Liga AURA Plata",[4,5,6,7,12,13,16,19,20,21,22,23]));
+
   function getDefinition(id) {
     const definition = definitions.find(item => item.id === id);
     if (!definition) throw new Error("Competición desconocida: " + id);

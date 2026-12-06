@@ -154,6 +154,8 @@
   setInterval(presence,20000);
   globalThis.AuraProfiles={ready:()=>ready,watch,username:()=>identity?.username??'',
     cloud:payload=>authenticated('cloud',payload),
+    online:payload=>authenticated('online',payload),
+    market:payload=>authenticated('market',payload),
     async setPassword(value){
       if(typeof value!=='string'||value.length<12||value.length>120)throw Error('Elige una clave de 12 a 120 caracteres.');
       const salt=randomHex(16);

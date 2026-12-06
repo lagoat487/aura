@@ -27,7 +27,8 @@
  function valid(data){
   return !!data&&typeof data==="object"&&!Array.isArray(data)&&
     Object.keys(DEFAULTS).every(k=>(k==="controls"&&data[k]===undefined)||(Object.hasOwn(data,k)&&choices[k].includes(data[k])))&&
-    (data.referee===undefined||['balanced','strict','lenient'].includes(data.referee));
+    (data.referee===undefined||['balanced','strict','lenient'].includes(data.referee))&&
+    (data.venue===undefined||['bowl','classic','terraces'].includes(data.venue?.style));
  }
  function load(storage){
   try{

@@ -16,6 +16,9 @@ const AuraSoftwareGraphics=(()=>{
     const drawAt=timing?.gate(fluid?60:30);
     const balance=fluid?timing?.adaptiveResolution():null;
     let scale=1,vignette=null,lastCamera=null;
+    const pitchTints={coastal:['#3f8359','#36784f','#65ca941a'],pine:['#375a34','#2d4b2d','#21452a2c'],emerald:['#426e30','#385f2b','transparent']};
+    const pitchTint=pitchTints[options.venue?.turf]??pitchTints.emerald;
+    const lineTint={cream:'#ffefc4',ice:'#ddf6ff',white:'#edf1d9c9'}[options.venue?.lines]??'#edf1d9c9';
     const grass=document.createElement('canvas');grass.width=256;grass.height=256;const gc=grass.getContext('2d');let seed=416;
     for(let i=0;i<14000;i++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;const x=seed%256,y=(seed>>>8)%256;gc.fillStyle=i%2?'#c5d9902c':'#1227122a';gc.fillRect(x,y,.7,1.5);}
     let nextTurf=null;if(!fluid&&N&&typeof Image==='function'){const image=new Image();image.crossOrigin='anonymous';image.onload=()=>{if(!disposed){nextTurf=image;backgroundKey='';}};image.src='./assets/textures/pitch-next-100.webp';}
@@ -135,11 +138,12 @@ const AuraSoftwareGraphics=(()=>{
       quad(-58,-39,58,39,-.02,"#244d37");
       const turf=fluid?null:nextTurf||photographicTerrain(assets);
       if(turf)texturedSurface(turf,[[-52.5,.006,-34],[52.5,.006,-34],[52.5,.006,34],[-52.5,.006,34]],low?12:22,low?8:14);
-      else {for(let i=0;i<18;i++)quad(-52.5+i*105/18,-34,-52.5+(i+1)*105/18,34,0,i%2?'#426e30':'#385f2b');ctx.globalAlpha=.15;quad(-52.5,-34,52.5,34,.002,grain);ctx.globalAlpha=1;}
+      else {for(let i=0;i<18;i++)quad(-52.5+i*105/18,-34,-52.5+(i+1)*105/18,34,0,i%2?pitchTint[0]:pitchTint[1]);ctx.globalAlpha=.15;quad(-52.5,-34,52.5,34,.002,grain);ctx.globalAlpha=1;}
+      if(turf&&pitchTint[2]!=='transparent')quad(-52.5,-34,52.5,34,.008,pitchTint[2]);
       const light=ctx.createRadialGradient(width*.48,height*.42,0,width*.48,height*.42,width*.72);light.addColorStop(0,night?'#f0f4d006':'#fff8cd10');light.addColorStop(1,'#081d152d');quad(-52.5,-34,52.5,34,.008,light);
       // Paint has a physical width on the turf; projected endpoint scales can diverge at the near plane.
       for(const [a,b] of pitchLines){const dx=b[0]-a[0],dz=b[2]-a[2],length=Math.hypot(dx,dz)||1,ox=dz/length*.0525,oz=-dx/length*.0525;
-        polygon([[a[0]+ox,a[1],a[2]+oz],[b[0]+ox,b[1],b[2]+oz],[b[0]-ox,b[1],b[2]-oz],[a[0]-ox,a[1],a[2]-oz]],'#edf1d9c9');
+        polygon([[a[0]+ox,a[1],a[2]+oz],[b[0]+ox,b[1],b[2]+oz],[b[0]-ox,b[1],b[2]-oz],[a[0]-ox,a[1],a[2]-oz]],lineTint);
       }
       for(const sign of [-1,1]){
         if(led&&!fluid){
