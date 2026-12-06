@@ -2,11 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import * as C from '../dream/career.js';
+import * as Club from '../dream/club-progress-27.js';
+import {legacyCalendar,legacyTeams,makeTeams} from '../dream/leagues.js';
 const data=JSON.parse(readFileSync(new URL('../dream/data/players.json',import.meta.url)));
 const players=C.unpack(data),byId=new Map(players.map(p=>[p.id,p]));
 const career=()=>C.newCareer(players,20261114);
 function complete(s,ourGoals=3,theirGoals=0,mode='simulation'){
   const p=C.beginMatch(s);return C.finishMatch(s,{id:p.id,homeGoals:p.home?ourGoals:theirGoals,awayGoals:p.home?theirGoals:ourGoals,mode},players,byId);
+}
+function legacyCareer(){
+  const s=career();
+  delete s.leagueSystem;
+  s.league.teams=makeTeams(legacyTeams(),s.division,s.clubName);
+  s.league.fixtures=legacyCalendar();
+  return s;
 }
 test('Catalogue contains 18,405 unique real records and the requested stars',()=>{
   assert.equal(players.length,18405);assert.equal(byId.size,18405);
@@ -19,10 +28,23 @@ test('New career has a valid eleven, real substitutes and eight distinct offers'
   s.lineup.forEach((id,i)=>assert.equal(C.fits(byId.get(id),C.FORMATIONS[s.formation][i]),3));
   assert.equal(s.market.length,8);assert.equal(new Set(s.market).size,8);assert.deepEqual(C.validateSave(s,byId),s);
 });
-test('Calendar is a complete home-and-away round robin',()=>{
-  const l=career().league,pairs=new Map();assert.equal(l.fixtures.length,14);
-  for(const games of l.fixtures){assert.equal(new Set(games.flat()).size,8);for(const [h,a] of games){const key=h+'>'+a;pairs.set(key,(pairs.get(key)||0)+1);}}
-  assert.equal(pairs.size,56);for(const n of pairs.values())assert.equal(n,1);
+test('Each division has 25 clubs, with a full home-and-away schedule and two byes per club',()=>{
+  const s=career(),league=s.league,pairs=new Set(),gamesPlayed=new Map(league.teams.map(team=>[team.id,0]));
+  assert.deepEqual(s.leagueSystem.map(ids=>ids.length),Array(8).fill(25));
+  assert.equal(new Set(s.leagueSystem.flat()).size,200);
+  assert.equal(league.fixtures.length,50);
+  for(const matches of league.fixtures){
+    assert.equal(matches.length,12);
+    assert.equal(new Set(matches.flat()).size,24);
+    for(const [home,away] of matches){
+      assert.ok(!pairs.has(home+'>'+away));
+      pairs.add(home+'>'+away);
+      gamesPlayed.set(home,gamesPlayed.get(home)+1);
+      gamesPlayed.set(away,gamesPlayed.get(away)+1);
+    }
+  }
+  assert.equal(pairs.size,600);
+  assert.ok([...gamesPlayed.values()].every(total=>total===48));
 });
 test('Finishing one fixture saves one result, coins, league round and a disjoint market',()=>{
   const s=career(),before=[...s.market],coins=s.coins,p=C.beginMatch(s),id=p.id;
@@ -32,12 +54,82 @@ test('Finishing one fixture saves one result, coins, league round and a disjoint
   assert.deepEqual(C.validateSave(s,byId),s);
 });
 test('Repeated market windows remain unique and change after every match',()=>{
-  const s=career();for(let i=0;i<14;i++){const old=[...s.market];complete(s);assert.equal(new Set(s.market).size,8);assert.ok(s.market.every(id=>!old.includes(id)));}
-  assert.ok(s.league.complete);assert.equal(s.league.round,14);
+  const s=career();
+  for(let i=0;i<48;i++){
+    const old=[...s.market],before=s.coins,result=complete(s);
+    assert.equal(new Set(s.market).size,8);
+    assert.ok(s.market.every(id=>!old.includes(id)));
+    assert.equal(s.coins,before+result.reward,'byes never earn coins');
+    assert.equal(s.played,i+1);
+    assert.equal(C.matchesPlayed(s),i+1);
+  }
+  assert.ok(s.league.complete);
+  assert.equal(s.league.round,50);
+  assert.equal(s.history.length,48);
+  assert.deepEqual(C.validateSave(s,byId),s);
 });
 test('Promotion is based on a completed season and cannot skip divisions',()=>{
-  const s=career();assert.throws(()=>C.nextSeason(s));for(let i=0;i<14;i++)complete(s,4,0);
-  assert.equal(C.table(s)[0].id,'dream');assert.equal(C.table(s)[0].pts,42);assert.equal(C.nextSeason(s),'Ascenso');assert.equal(s.division,7);assert.equal(s.season,2);assert.equal(s.league.round,0);assert.equal(s.played,14);assert.deepEqual(C.validateSave(s,byId),s);
+  const s=career();assert.throws(()=>C.nextSeason(s));for(let i=0;i<48;i++)complete(s,4,0);
+  const oldDivisions=structuredClone(s.leagueSystem),promoted=C.table(s).slice(0,5).map(team=>team.id);
+  assert.equal(C.table(s)[0].id,'dream');assert.equal(C.table(s)[0].pts,144);assert.equal(C.nextSeason(s),'Ascenso');
+  assert.equal(s.division,7);assert.equal(s.season,2);assert.equal(s.league.round,0);assert.equal(s.played,48);
+  assert.deepEqual(s.leagueSystem.map(ids=>ids.length),Array(8).fill(25));
+  assert.deepEqual(s.leagueSystem.flat().sort(),oldDivisions.flat().sort());
+  for(const id of promoted)assert.ok(s.leagueSystem[6].includes(id));
+  for(let i=0;i<8;i++){
+    const after=s.leagueSystem[i],previous=oldDivisions[i];
+    assert.equal(after.filter(id=>previous.includes(id)).length,i===0||i===7?20:15);
+    if(i>0)assert.equal(after.filter(id=>oldDivisions[i-1].includes(id)).length,5);
+    if(i<7)assert.equal(after.filter(id=>oldDivisions[i+1].includes(id)).length,5);
+  }
+  assert.deepEqual(C.validateSave(s,byId),s);
+});
+test('Fifth ascends, sixth stays, and the bottom five go down where another division exists',()=>{
+  for(const [rank,expected,result] of [[5,6,'Ascenso'],[6,7,'Permanencia'],[20,7,'Permanencia'],[21,8,'Descenso']]){
+    const s=career();
+    for(let i=0;i<48;i++)complete(s);
+    C.nextSeason(s);
+    const teams=s.league.teams.filter(team=>team.id!=='dream');
+    teams.splice(rank-1,0,s.league.teams.find(team=>team.id==='dream'));
+    teams.forEach((team,index)=>team.pts=100-index);
+    s.league.complete=true;
+    assert.equal(C.nextSeason(s),result);
+    assert.equal(s.division,expected);
+  }
+});
+test('In-progress 11.1 saves keep balances, roster, cup bracket, played results and the in-flight rival',()=>{
+  const legacy=legacyCareer();
+  Club.restoreClub(legacy);
+  const cup=Club.beginExtra(legacy,'cup','harbour');
+  for(let i=0;i<6;i++)complete(legacy,i,2);
+  const bracket=structuredClone(Club.cupStatus(legacy,'harbour'));
+  const pending=C.beginMatch(legacy),original=structuredClone(legacy),previousFixture=C.fixture(legacy);
+  const migrated=C.validateSave(legacy,byId);
+  assert.deepEqual(legacy,original,'migration never mutates the input save');
+  assert.equal(migrated.league.teams.length,25);
+  for(const key of ['coins','pending','roster','lineup','season','history','played','market','clubProgress']){
+    assert.deepEqual(migrated[key],original[key],key);
+  }
+  assert.deepEqual(migrated.league.results,original.league.results);
+  assert.deepEqual(C.fixture(migrated),previousFixture);
+  assert.deepEqual(Club.cupStatus(migrated,'harbour'),bracket);
+  assert.equal(migrated.clubProgress.pending.id,cup.id);
+  assert.equal(complete(migrated).id,pending.id);
+  while(!migrated.league.complete)complete(migrated);
+  assert.equal(C.matchesPlayed(migrated),48);
+  assert.ok(migrated.league.teams.every(team=>team.played===48));
+  assert.deepEqual(C.validateSave(migrated,byId),migrated);
+});
+test('An already completed 11.1 league keeps its final table until the next season',()=>{
+  const s=legacyCareer();
+  for(let i=0;i<14;i++)complete(s);
+  const restored=C.validateSave(s,byId);
+  assert.deepEqual(restored,s);
+  assert.equal(C.nextSeason(restored),'Ascenso');
+  assert.equal(restored.league.teams.length,25);
+  assert.equal(restored.played,14);
+  assert.deepEqual(restored.history,s.history);
+  assert.deepEqual(C.validateSave(restored,byId),restored);
 });
 test('Transfers debit once, reject duplicates and reject unaffordable signings',()=>{
   const s=career(),p=byId.get(s.market[0]),coins=s.coins;

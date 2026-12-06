@@ -51,7 +51,7 @@ test('an eliminated club cannot replay a cup round and a new season has a clean 
   Club.finishExtra(s,{id,homeGoals:f.home?0:3,awayGoals:f.home?3:0,mode:'simulation'},players);
   assert.equal(Club.matchFixture(s,'cup','harbour'),null);
   assert.notEqual(Club.cupStatus(s,'harbour').champion.id,'dream');
-  for(let round=0;round<14;round++){
+  for(let round=0;round<Career.MATCHES_PER_SEASON;round++){
     const pending=Career.beginMatch(s);
     Career.finishMatch(s,{id:pending.id,homeGoals:0,awayGoals:0,mode:'simulation'},players,byId);
   }

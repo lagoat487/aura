@@ -6,7 +6,7 @@ test("mobile.html is a separate production entry to eight independent mode scree
  const mobile=read("mobile.html"),desktop=read("index.html");
  assert.match(mobile,/<meta name="viewport" content="width=device-width, initial-scale=1">/);
  assert.match(mobile,/<body class="aura-mobile-entry aura-103">/);
- assert.match(mobile,/<title>AURA 27 · REVOLUTION 11\.1 móvil/);
+ assert.match(mobile,/<title>AURA 27 · REVOLUTION 11\.2 móvil/);
  assert.match(mobile,/href="\.\/mode-hub\.css(?:\?[^"\s]*)?"/);
  assert.match(mobile,/src="\.\/evolution-ui-99-control2\.js(?:\?[^"\s]*)?"/);
  assert.match(mobile,/src="\.\/game-99\.js\?v=11\.1"/);

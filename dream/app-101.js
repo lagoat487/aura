@@ -1,6 +1,6 @@
-import * as C from './career.js?v=27-10.4';
-import * as Club from './club-progress-27.js?v=27-fluido';
-import { clubViews } from './club-views-27.js?v=27-revolution111';
+import * as C from './career.js?v=11.2';
+import * as Club from './club-progress-27.js?v=11.2';
+import { clubViews } from './club-views-27.js?v=11.2';
 import * as Revolution from './club-revolution-11.js';
 import * as Contests from './contest-11.js';
 import * as Experience from './experience.js';
@@ -814,7 +814,7 @@ async function boot(){
     persist();$('#catalogue-count').textContent=`${fmt(players.length)} jugadores en el catálogo`;render();
     syncProfile();
     // Exposes only read-only diagnostics for checking the shipped data and engine.
-    window.AuraDream=Object.freeze({version:'11.1',getSnapshot:()=>structuredClone(s),playerCount:players.length});
+    window.AuraDream=Object.freeze({version:'11.2',getSnapshot:()=>structuredClone(s),playerCount:players.length});
   }catch(err){$('#content').innerHTML=`<div class="loading"><h1>NO PUDIMOS CARGAR TU CARRERA</h1><p>Comprueba tu conexión y vuelve a intentarlo.</p><button class="btn primary" id="retry-load" style="margin-top:20px">VOLVER A INTENTAR</button></div>`;$('#retry-load').onclick=boot;console.error(err);}
 }
 const syncProfile=AuraProfiles.watch('dream',profileSnapshot,applyProfileCommands);

@@ -3,7 +3,7 @@
   "use strict";
   const KEY="aura-ultimate-team-v1",BACKUP_KEY="aura-ultimate-team-backup-v1",FORMAT="aura-ut-backup",MAX_BYTES=3_000_000;
   const RESET_ID='aura-99-reset-20261113-02';
-  const allowedTabs=new Set(["home","events","champions","magia","squad","play","store","market","sbc","objectives","club","flashback","muralla","barcelona","evolutions","backup","season","auctions","competitive"]);
+  const allowedTabs=new Set(["home","events","champions","magia","squad","play","store","market","sbc","objectives","club","flashback","muralla","barcelona","evolutions","backup","season","auctions","competitive","promotions"]);
   const formations=new Set(["4-3-3","4-4-2","4-2-3-1","4-3-2-1","4-1-2-1-2","3-5-2","5-3-2","4-5-1"]);
   const array=a=>Array.isArray(a);
   const integer=n=>Number.isSafeInteger(n)&&n>=0;
@@ -43,6 +43,9 @@
     if(u.onlineReceipts!==undefined&&(!array(u.onlineReceipts)||u.onlineReceipts.length>8000||u.onlineReceipts.some(id=>!string(id))))return false;
     if(u.starter80Receipt!==undefined&&!string(u.starter80Receipt))return false;
     if(u.adminGiftReceipts!==undefined&&(!array(u.adminGiftReceipts)||u.adminGiftReceipts.length>5000||u.adminGiftReceipts.some(s=>typeof s!=='string'||s.length<1||s.length>201)))return false;
+    if(u.promo112Receipts!==undefined&&(!array(u.promo112Receipts)||u.promo112Receipts.length>45||
+      u.promo112Receipts.some(id=>typeof id!=="string"||!/^elite112:[a-z]+:\d{4,7}$/.test(id))||
+      new Set(u.promo112Receipts).size!==u.promo112Receipts.length))return false;
     if(u.discardUndo!==undefined&&u.discardUndo!==null&&(!validPlayer(u.discardUndo.card)||typeof u.discardUndo.duplicate!=='boolean'||!Number.isInteger(u.discardUndo.slot)||u.discardUndo.slot< -1||u.discardUndo.slot>10||(u.discardUndo.duplicate&&!string(u.discardUndo.card.uid))))return false;
     for(const name of ["objectives","claimed","lastPack","battlesClaimed"]){if(!array(u[name])||u[name].length>10000)return false;}
     for(const name of ["played","wins","draws","losses","packsOpened","purchases","sbcs","battlePoints","battleCycle","divisionPoints","serial"]){if(!integer(u[name]))return false;}

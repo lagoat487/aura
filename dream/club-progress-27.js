@@ -1,5 +1,5 @@
 import { customFixture } from './experience.js';
-import * as Career from './career.js?v=27-fluido';
+import * as Career from './career.js?v=11.2';
 import * as Contests from './contest-11.js';
 
 export const KITS = {
@@ -289,7 +289,7 @@ export function recruit(s, pool, tier, kind, position = '') {
 
 function cupTeams(s, id) {
   const world=id==='world-cup',nation=s.clubProgress?.contests?.nation??'Ecuador';
-  const opponents = id === 'harbour' ? s.league.teams.filter(team => team.id !== 'dream') : world ?
+  const opponents = id === 'harbour' ? s.league.teams.filter(team => team.id !== 'dream').slice(0,CUPS.harbour.size-1) : world ?
     Object.entries(Contests.NATIONS).filter(([id])=>id!==nation).map(([id,name],i)=>({id:'nation:'+id,name,rating:76+i%7})) :
     CONTINENTAL.map((name,i) => ({id:'continental-' + i,name,rating:(id==='dream-champions'?102:95) - s.division * 4 + i % 6}));
   const order = Career.shuffle(opponents,Career.seeded(s.seed + s.season * 113 + CUPS[id].size + (id==='dream-champions'?703:0)));
@@ -307,7 +307,7 @@ export function cupStatus(s,id) {
   const remaining = remainingTeams(s,id,rounds);
   const index = remaining.findIndex(team => team.id === 'dream');
   const stage = {16:'Octavos',8:'Cuartos',4:'Semifinal',2:'Final',1:'Copa terminada'}[remaining.length];
-  const unlocked = s.league.round >= cup.opens;
+  const unlocked = Career.matchesPlayed(s) >= cup.opens;
   return {name:cup.name,rounds,remaining,stage,unlocked,champion:remaining.length === 1 ? remaining[0] : null,
     opponent:unlocked && remaining.length > 1 && index !== -1 ? remaining[index ^ 1] : null, home:index % 2 === 0};
 }

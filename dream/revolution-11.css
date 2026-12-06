@@ -90,3 +90,7 @@ body[data-avatar=mint] .aura-profile-name{--avatar-tint:#4ce5af}
 .kit-preview-editor[data-pattern=stripes]{background:repeating-linear-gradient(90deg,var(--shirt-primary) 0 14%,var(--shirt-secondary) 14% 28%)}
 .kit-preview-editor[data-pattern=hoops]{background:repeating-linear-gradient(0deg,var(--shirt-primary) 0 17%,var(--shirt-secondary) 17% 34%)}
 .kit-preview-editor[data-pattern=sash]{background:linear-gradient(50deg,var(--shirt-primary) 39%,var(--shirt-secondary) 40% 63%,var(--shirt-primary) 64%)}
+.dream-standings tr[data-league-zone=promotion] td:first-child{border-inline-start:3px solid #1f9471}
+.dream-standings tr[data-league-zone=relegation] td:first-child{border-inline-start:3px solid #ca4d60}
+.career-overview .standings-scroll{max-height:550px;overflow:auto;overscroll-behavior:contain}
+.career-overview .dream-standings thead th{position:sticky;top:0;z-index:1}

@@ -2,6 +2,8 @@
 const AuraUTUI=(()=>{
   "use strict";
   const U=AuraUT,esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const Content=globalThis.AuraUTContent112;
+  const coinsText=amount=>amount.toLocaleString('es-EC')+' monedas';
   // Ignore quote style and repeated spaces in searches; keep card names intact.
   const norm=s=>String(s||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/['’‘ʼ“”"]/g,'').replace(/\s+/g,' ');
   const cleanStart=()=>typeof AuraCleanStart!=='undefined'&&AuraCleanStart.enabled;
@@ -19,9 +21,27 @@ const AuraUTUI=(()=>{
     utSaveStatus=saved?'':'No se pudo guardar Ultimate Team. Puedes descargar un respaldo desde la pestaña Respaldo.';
     return saved;
   }
+  function commitClubChange(update,targetTab=tab){
+    const original=AuraUTSave.load(localStorage,allFormations).snapshot;
+    if(!original||JSON.stringify(original.club)!==JSON.stringify(club)){
+      return {error:'El guardado cambió. Vuelve a abrir Ultimate Team antes de confirmar.'};
+    }
+    const updated=original.club;
+    if(U.hasAdminUnlimited?.(club))U.setUnlimited(updated,true);
+    const result=update(updated);
+    if(result.error)return result;
+    if(!AuraUTSave.save(localStorage,{version:2,club:updated,tab:targetTab,matchToken},allFormations)){
+      return {error:'El cambio no se guardó. Tu club conserva las cartas y las monedas.'};
+    }
+    Object.assign(club,updated);
+    utSaveStatus='';
+    tab=targetTab;
+    return result;
+  }
   const restored=restoreSaved();
   let club=restored?.club||null,tab=restored?.tab||'home',pickerSlot=0,marketQuery='',clubQuery='',position='all',marketMin=0,marketMax=0,marketOrder='price',packIndex=0,matchToken=restored?.matchToken||0,playMode='battles',sbcType='silver',sbcSelection=new Set(),cachedPool=null,signature='';
   let affordableOnly=false,clubOrder='overall',clubSubset='all';
+  let selectedEdition=Content?.promotions[0]?.id;
   let utSaveStatus=restored?.recovered?'Se recuperó tu copia anterior de Ultimate Team.':'';
   let promotionFeed=null,promotionFetchedAt=0,promotionSignature='',pendingDiscard=null,starterStatus='';
   function profileSnapshot(){
@@ -66,6 +86,7 @@ const AuraUTUI=(()=>{
   }
   function affordable(cost){return typeof U.canAfford==='function'?U.canAfford(club,cost):club.coins>=cost;}
   const tabs=[['home','Inicio'],['events','Eventos actuales'],['squad','Plantilla'],['play','Jugar'],['store','Tienda'],['market','Mercado'],['sbc','DCP'],['objectives','Objetivos'],['club','Mi club'],['evolutions','Evoluciones'],['backup','Respaldo']];
+  if(Content)tabs.splice(2,0,['promotions','Promociones']);
   if(globalThis.AuraAuctions)tabs.splice(6,0,['auctions','Subastas']);
   const Competition=globalThis.AuraUTCompetition;
   const fit=(player,position)=>position==='POR'?(player.pos==='POR'?3:0):player.pos==='POR'?0:Math.max(0,3-Math.ceil(AuraSquad.positionPenalty(player,position)/4));
@@ -81,8 +102,31 @@ const AuraUTUI=(()=>{
   function stats(p){const ov=p.overall,def=['DFC','LI','LD','MCD'].includes(p.pos),att=['DC','ED','EI','SD'].includes(p.pos);return [['RIT',Math.max(35,Math.min(96,ov+(att?3:-5)))],['TIR',Math.max(25,ov+(att?1:def?-27:-8))],['PAS',Math.max(30,ov+(att?-10:def?-7:1))],['REG',Math.max(30,ov+(def?-15:1))],['DEF',Math.max(20,ov+(def?1:att?-40:-13))],['FIS',Math.max(35,Math.min(95,ov+(def?2:-8)))]];}
   function card(p,action='',data='',small=false){
     if(!p)return '<button class="ut-card ut-card-empty '+(small?'compact':'')+'" '+(action?'data-ut="'+action+'" '+data:'disabled')+' aria-label="Elegir jugador para puesto vacío"><strong>+</strong><small>PUESTO VACÍO</small></button>';
-    const rarity=['online-edition','ut-honor'].includes(p?.event)?'online-edition':p?.event==='admin-promo'?'creator-promo promo-theme-'+p.promoAccent:U.isChampions?.(p)?'champions':p?.event===U.magia.id?'magia':p?.event===U.barcelona.id?'barcelona':p?.event==='sbc-stars'?'sbc-star':p?.event===U.muralla.id?'muralla':p?.event===U.ecuadorSbc.id?'ecuador':p?.event===U.sigma.id?'sigma':p?.event===U.argentina.id?'argentina':p?.event===U.flashback.id?'flashback':p.overall>=75?'gold':p.overall>=65?'silver':'bronze';
-    return '<button class="ut-card '+rarity+' ut-skin-'+(Competition&&club?Competition.skin(club,p):'original')+(p?.evolutionLevel?' evolved':'')+' '+(small?'compact':'')+'" '+(action?'data-ut="'+action+'" '+data:'disabled')+' aria-label="'+esc(p.name+', '+p.pos+', GRL '+p.overall)+'"><span class="ut-card-rating">'+p.overall+'<small>'+esc(p.pos)+'</small></span>'+AuraPortraits.html(p)+'<strong>'+esc(p.name)+'</strong>'+(p?.evolutionLevel?'<span class="ut-sigma-label">EVOLUCIÓN NIV. '+p.evolutionLevel+'</span>':'')+(p?.event==='admin-promo'?'<span class="ut-sigma-label">'+esc(p.promoName)+'</span>':rarity==='online-edition'?'<span class="ut-sigma-label">'+esc(p.edition)+'</span>':rarity==='champions'?'<span class="ut-sigma-label">✦ CHAMPIONS</span>':rarity==='magia'?'<span class="ut-sigma-label">✧ MAGIA</span>':rarity==='barcelona'?'<span class="ut-sigma-label">FC BARCELONA</span>':rarity==='sbc-star'?'<span class="ut-sigma-label">✦ ESTRELLAS SBC</span>':rarity==='ecuador'?'<span class="ut-sigma-label">🇪🇨 ECUADOR · DCP</span>':rarity==='muralla'?'<span class="ut-sigma-label">◈ MURALLA</span>':rarity==='sigma'?'<span class="ut-sigma-label">⚡ SIGMA</span>':rarity==='argentina'?'<span class="ut-sigma-label">🇦🇷 LIGA ARGENTINA</span>':rarity==='flashback'?'<span class="ut-sigma-label">✦ FLASHBACK</span>':'')+'<div class="ut-card-stats">'+stats(p).map(([s,n])=>'<span><b>'+n+'</b>'+s+'</span>').join('')+'</div><small class="ut-card-club">'+esc(clubs.find(c=>c.id===p.club)?.name||p.sourceClub||p.nationality||'AURA')+'</small></button>';
+    const edition=p.event==='elite-112'?Content?.edition(p.edition):null;
+    const rarity=edition?'elite-112-edition':['online-edition','ut-honor'].includes(p.event)?'online-edition':p.event==='admin-promo'?'creator-promo promo-theme-'+p.promoAccent:U.isChampions?.(p)?'champions':p.event===U.magia.id?'magia':p.event===U.barcelona.id?'barcelona':['sbc-stars','sbc-112'].includes(p.event)?'sbc-star':p.event===U.muralla.id?'muralla':p.event===U.ecuadorSbc.id?'ecuador':p.event===U.sigma.id?'sigma':p.event===U.argentina.id?'argentina':p.event===U.flashback.id?'flashback':p.overall>=75?'gold':p.overall>=65?'silver':'bronze';
+    const skin=edition?'original':Competition&&club?Competition.skin(club,p):'original';
+    const palette=edition?' style="--edition-accent:'+edition.accent+';--edition-glow:'+edition.glow+'"':'';
+    const labels={'online-edition':p.edition,champions:'✦ CHAMPIONS',magia:'✧ MAGIA',barcelona:'FC BARCELONA','sbc-star':'✦ ESTRELLAS DCP',ecuador:'🇪🇨 ECUADOR · DCP',muralla:'◈ MURALLA',sigma:'⚡ SIGMA',argentina:'🇦🇷 LIGA ARGENTINA',flashback:'✦ FLASHBACK'};
+    const label=edition?.name??(p.event==='admin-promo'?p.promoName:labels[rarity]);
+    return '<button class="ut-card '+rarity+' ut-skin-'+skin+(p.evolutionLevel?' evolved':'')+' '+(small?'compact':'')+'" '+(action?'data-ut="'+action+'" '+data:'disabled')+palette+' aria-label="'+esc(p.name+', '+p.pos+', GRL '+p.overall)+'"><span class="ut-card-rating">'+p.overall+'<small>'+esc(p.pos)+'</small></span>'+AuraPortraits.html(p)+'<strong>'+esc(p.name)+'</strong>'+(p.evolutionLevel?'<span class="ut-sigma-label">EVOLUCIÓN NIV. '+p.evolutionLevel+'</span>':'')+(label?'<span class="ut-sigma-label">'+esc(label)+'</span>':'')+'<div class="ut-card-stats">'+stats(p).map(([s,n])=>'<span><b>'+n+'</b>'+s+'</span>').join('')+'</div><small class="ut-card-club">'+esc(clubs.find(c=>c.id===p.club)?.name||p.sourceClub||p.nationality||'AURA')+'</small></button>';
+  }
+  function promotionShortcut(){
+    if(!Content)return '';
+    return '<section class="ut-promo-112-shortcut"><div><h3>Promociones 11.2</h3><p>15 colecciones · 45 cartas · Desde 15 millones de monedas</p></div><button class="btn primary" data-ut-tab="promotions">Explorar promociones →</button></section>';
+  }
+  function promotions(){
+    if(!Content)return currentEvents();
+    const edition=Content.edition(selectedEdition)||Content.promotions[0];
+    const cards=edition.items.map(offer=>{
+      const player=U.promotionCard(offer.id,pool());
+      const purchased=U.editionPurchased(club,offer.id);
+      const canBuy=affordable(offer.price);
+      const label=purchased?'Comprada':canBuy?'Revisar fichaje →':'Saldo insuficiente';
+      return '<article class="ut-edition-offer">'+card(player)+'<b>'+coinsText(offer.price)+'</b><button class="btn primary" data-ut="edition-review" data-player="'+esc(offer.id)+'" '+(purchased||!canBuy?'disabled':'')+'>'+label+'</button></article>';
+    }).join('');
+    const choices=Content.promotions.map(item=>'<option value="'+esc(item.id)+'" '+(item.id===edition.id?'selected':'')+'>'+esc(item.name)+'</option>').join('');
+    return title('ULTIMATE TEAM','Promociones','Elige una colección para ver sus jugadores. Los fichajes se pagan con monedas de Ultimate Team y las cartas son intransferibles.')+
+      '<section class="ut-edition-display" style="--edition-accent:'+edition.accent+';--edition-glow:'+edition.glow+'"><div class="ut-edition-heading"><div><h3>'+esc(edition.name)+'</h3><p>Cartas con precio fijo</p></div><label>Colección<select id="ut-elite-edition">'+choices+'</select></label></div><div class="ut-edition-offers">'+cards+'</div></section>';
   }
   function top(){return '<header class="ut-top"><div><span class="eyebrow">AURA / ULTIMATE TEAM</span><h1>'+esc(club?.name||'TU CLUB. TUS CARTAS.')+'</h1></div>'+(club?'<div class="ut-currency"><span>MONEDAS<b>'+(U.hasUnlimited?.(club)?'<span aria-label="Monedas ilimitadas">∞</span>':club.coins.toLocaleString('es-ES'))+'</b></span><span>QUÍMICA<b>'+U.chemistry(club).total+'<small>/33</small></b></span><span>VALORACIÓN<b>'+U.rating(club)+'</b></span></div>':'')+'<button class="btn" data-ut="lobby">← Modos de juego</button></header>';}
   function start(){if(cleanStart())return top()+title('AURA / DESDE CERO','UN NUEVO COMIENZO.','11 jugadores de media 80 · 0 monedas · Once inicial para todos los clubes.')+'<section class="ut-onboarding"><div><h3>CREA TU CLUB</h3><label>Nombre del club<input id="ut-club-name" value="AURA FC" maxlength="24"></label><button class="btn primary" data-ut="create">Crear club con 11 jugadores de 80 →</button></div></section>';const leagues=[...new Map(pool().filter(p=>p.leagueId!=='reference').map(p=>[p.leagueId,p.leagueLabel])).entries()];return top()+title('UN CLUB POR CONSTRUIR','TU ONCE. TU IDENTIDAD.','Elige una liga inicial, reúne cartas reales y mejora tu equipo jugando.')+'<section class="arg-start-banner ucl-start-promo"><strong>✦ NUEVO EVENTO: CHAMPIONS</strong><p>10 cartas de 89 GRL · Solo en sobres promocionales 86+. Crea tu club para entrar.</p></section><section class="arg-start-banner magia-home-promo"><strong>✧ NUEVO EVENTO: MAGIA</strong><p>Olise 91 · Nico Paz 88 · Messi 97 · Yan Diomande 89 · 400.000 monedas de bienvenida. Crea tu club para entrar.</p></section><section class="arg-start-banner barca-home-promo"><strong>🔵🔴 NUEVO EVENTO: FC BARCELONA</strong><p>27 cartas azulgranas · Lamine Yamal 93 por 1.000.000 de monedas · Toda la plantilla desde 85 GRL. Crea tu club para entrar.</p></section><section class="arg-start-banner mur-start-promo"><strong>◈ NUEVO EVENTO: MURALLA</strong><p>9 defensas especiales · 85–91 GRL · De 300.000 a 600.000 monedas por carta. Crea tu club para entrar.</p></section><section class="arg-start-banner fb-home-promo"><strong>✦ NUEVO EVENTO: FLASHBACK</strong><p>5 cartas doradas y blancas · 200.000 monedas de bienvenida · 70.000 monedas por partido completado.</p></section>'+
@@ -100,7 +144,7 @@ const AuraUTUI=(()=>{
     return playPanel()+(rows.length?'<section class="aura-upgrade-panel"><h3>Últimos resultados</h3><ul class="aura-result-list">'+rows.join('')+'</ul></section>':'');
   }
   function playPanel(){return title('JUGAR / CONTRA LA IA','DEMUESTRA LO QUE TIENES.','Los partidos se disputan en el campo. Abandonar no entrega monedas ni puntos.')+'<div class="ut-play-tabs"><button class="btn '+(playMode==='battles'?'primary':'')+'" data-ut-mode="battles">Squad Battles</button><button class="btn '+(playMode==='divisions'?'primary':'')+'" data-ut-mode="divisions">Divisiones contra IA</button></div>'+(playMode==='divisions'?'<section class="ut-division"><span>DIVISIÓN</span><strong>'+club.division+'</strong><p>'+(club.division===1?'División máxima alcanzada. '+club.divisionPoints+' puntos en División 1.':club.divisionPoints+' / 9 puntos para ascender.')+' Victoria 3 puntos, empate 1.</p><button class="btn primary" data-ut="play" data-opponent="'+['madrid','liverpool','city','barcelona'][club.played%4]+'">Jugar partido de división →</button></section>':'<div class="ut-battle-bar"><div><b>'+club.battlePoints+' puntos</b><span>'+ (club.battlePoints>=5000?'Oro':club.battlePoints>=2500?'Plata':club.battlePoints>=1000?'Bronce':'Sin rango')+' · Serie '+(club.battleCycle+1)+'</span></div><button class="btn" data-ut="battle-claim" '+(club.battlePoints<1000?'disabled':'')+'>Cobrar serie →</button></div><div class="ut-opponents">'+['betis','atletico','liverpool','madrid'].map((id,i)=>{const c=getClub(id);return '<article>'+AuraEvolution.badge(c,55)+'<span class="eyebrow">RIVAL '+(i+1)+'</span><h3>'+esc(c.name)+'</h3><p>'+c.rating+' GRL</p><button class="btn primary" data-ut="play" data-opponent="'+id+'">Preparar partido →</button></article>';}).join('')+'</div>');}
-  function store(){return title('TIENDA / SOBRES','UN SOBRE. NUEVAS OPCIONES.','Sobres con monedas del juego. Las cartas Champions de 89 solo pueden salir en los promocionales 86+.')+(typeof AuraChampionsEvent!=='undefined'?AuraChampionsEvent.packs(club):'')+'<div class="ut-title"><span class="eyebrow">SOBRES CLÁSICOS</span><h3>LA BASE DE TU CLUB.</h3></div><div class="ut-store-grid">'+Object.entries(U.packs).filter(([,p])=>!p.championsChance).map(([id,p])=>'<article class="ut-pack '+id+'"><span class="ut-pack-icon">A<span>UT</span></span><span class="eyebrow">'+p.count+' CARTAS DE JUGADOR</span><h3>'+p.name+'</h3><p>'+(p.guaranteed?'Incluye una carta de '+p.guaranteed+' GRL o más.':p.min+'–'+p.max+' GRL. Las cartas de mayor media son menos frecuentes.')+'</p><b>'+p.cost.toLocaleString('es-ES')+' monedas</b><button class="btn primary" data-ut="pack" data-pack="'+id+'" '+(!affordable(p.cost)?'disabled':'')+'>Abrir sobre →</button></article>').join('')+'</div><p class="save-info">Los repetidos se guardan para DCP o venta rápida si son transferibles. Las cartas Champions son intransferibles.</p>' +(Seasons?'<section class="ut-panel"><h3>Probabilidades de sobres</h3><div class="ut-play-tabs">'+Object.entries(U.packs).map(([type,pack])=>'<button class="btn" data-ut="pack-odds" data-pack="'+type+'">'+esc(pack.name)+'</button>').join('')+'</div></section>':'');}
+  function store(){return title('TIENDA / SOBRES','UN SOBRE. NUEVAS OPCIONES.','Sobres con monedas del juego. Las cartas Champions de 89 solo pueden salir en los promocionales 86+.')+(typeof AuraChampionsEvent!=='undefined'?AuraChampionsEvent.packs(club):'')+'<div class="ut-title"><span class="eyebrow">SOBRES CLÁSICOS</span><h3>LA BASE DE TU CLUB.</h3></div><div class="ut-store-grid">'+Object.entries(U.packs).filter(([,p])=>!p.championsChance&&!p.dcpOnly).map(([id,p])=>'<article class="ut-pack '+id+'"><span class="ut-pack-icon">A<span>UT</span></span><span class="eyebrow">'+p.count+' CARTAS DE JUGADOR</span><h3>'+p.name+'</h3><p>'+(p.guaranteed?'Incluye una carta de '+p.guaranteed+' GRL o más.':p.min+'–'+p.max+' GRL. Las cartas de mayor media son menos frecuentes.')+'</p><b>'+p.cost.toLocaleString('es-ES')+' monedas</b><button class="btn primary" data-ut="pack" data-pack="'+id+'" '+(!affordable(p.cost)?'disabled':'')+'>Abrir sobre →</button></article>').join('')+'</div><p class="save-info">Los repetidos se guardan para DCP o venta rápida si son transferibles. Las cartas Champions son intransferibles.</p>' +(Seasons?'<section class="ut-panel"><h3>Probabilidades de sobres</h3><div class="ut-play-tabs">'+Object.entries(U.packs).map(([type,pack])=>'<button class="btn" data-ut="pack-odds" data-pack="'+type+'">'+esc(pack.name)+'</button>').join('')+'</div></section>':'');}
   function filteredMarket(){
     const query=norm(marketQuery).trim();
     const defaultRange=!query&&position==='all'&&!marketMin&&!marketMax&&!affordableOnly&&marketOrder==='price';
@@ -121,22 +165,39 @@ const AuraUTUI=(()=>{
     const entries=Seasons.state(club).market.slice(-10).reverse();
     return '<section class="ut-panel"><h3>Precios de tus fichajes</h3>'+(entries.length?'<ul class="aura-result-list">'+entries.map(item=>'<li><span>'+esc(item.name)+'</span><b>'+Number(item.amount).toLocaleString('es-EC')+' monedas</b></li>').join('')+'</ul>':'<p>Las compras completadas se registran aquí.</p>')+'</section>';
   }
+  function sbcCategories(){
+    const groups={original:'Clásicos',...Content?.groups};
+    const active=U.challenges[sbcType].group||'original';
+    const challenges=Object.entries(U.challenges);
+    const categoryTabs=Object.entries(groups).map(([key,name])=>{
+      const ids=challenges.filter(([,def])=>(def.group||'original')===key).map(([id])=>id);
+      const completed=ids.filter(id=>U.sbcCompleted(club,id)).length;
+      return '<button class="btn '+(active===key?'primary':'')+'" aria-pressed="'+(active===key)+'" data-ut-sbc="'+ids[0]+'">'+esc(name)+(key==='original'?'':' · '+completed+'/'+ids.length)+'</button>';
+    }).join('');
+    const options=challenges.filter(([,def])=>(def.group||'original')===active).map(([id,def])=>
+      '<option value="'+esc(id)+'" '+(sbcType===id?'selected':'')+'>'+esc(def.name)+(U.sbcCompleted(club,id)?' · Completado':'')+'</option>').join('');
+    return '<div class="ut-dcp-controls"><div class="ut-play-tabs" aria-label="Categorías de DCP">'+categoryTabs+'</div><label>Desafío<select id="ut-dcp-challenge">'+options+'</select></label></div>';
+  }
   function sbc(){
     const def=U.challenges[sbcType],eligible=U.sbcPool(club,sbcType),available=new Set(eligible.map(p=>p.uid));
     for(const uid of sbcSelection)if(!available.has(uid))sbcSelection.delete(uid);
     const preview=U.sbcPreview(club,sbcType,[...sbcSelection]),ecuador=sbcType==='ecuador',completed=U.sbcCompleted(club,sbcType),rewardCard=U.sbcRewardCard(sbcType,pool());
     const hero=ecuador?'<section class="ecuador-sbc-hero"><div><span class="ecuador-sbc-kicker">🇪🇨 NUEVO SBC · LA TRICOLOR</span><h3>MOISÉS<br>CAICEDO <b>87</b></h3><p>Entrega <strong>11 jugadores ecuatorianos</strong> de cualquier media y posición para recibir esta carta exclusiva con los colores de Ecuador.</p><div class="ecuador-sbc-tags"><span>CUALQUIER GRL</span><span>UNA VEZ POR CLUB</span><span>INTRANSFERIBLE</span></div></div>'+card(U.ecuadorSbcCard(pool()))+'</section>':rewardCard?'<section class="sbc-star-hero"><div><span class="barca-kicker">✦ ESTRELLAS SBC · NUEVO DESAFÍO</span><h3>'+esc(rewardCard.name)+' <b>'+rewardCard.overall+'</b></h3><p>Completa este desafío para recibir una edición exclusiva de '+esc(rewardCard.name)+'. Elige tus reservas o repetidos y revisa las cartas antes de entregarlas.</p><div class="sbc-star-tags"><span>UNA VEZ POR CLUB</span><span>INTRANSFERIBLE</span></div></div>'+card(rewardCard)+'</section>':'';
-    const tabs='<div class="ut-play-tabs">'+Object.entries(U.challenges).map(([id,d])=>'<button class="btn '+(id===sbcType?'primary':'')+'" data-ut-sbc="'+id+'">'+d.name+'</button>').join('')+'</div>';
+    const tabs=sbcCategories();
     const heading=title('SBC / DESAFÍOS DE CREACIÓN DE PLANTILLAS','TRANSFORMA TU CLUB.','Selecciona reservas o repetidos y revisa la entrega antes de confirmar. Las cartas elegidas se consumen al completar el desafío.');
-    if(completed)return heading+tabs+hero+'<section class="ut-panel ecuador-sbc-complete"><h3>✓ DCP COMPLETADO</h3><p>Ya recibiste a '+esc(rewardCard.name)+' '+rewardCard.overall+'. Su carta y la finalización del desafío se guardan en tu club.</p><button class="btn primary" data-ut-tab="club">Ver mi club →</button></section>';
+    const rewardName=rewardCard?rewardCard.name+' '+rewardCard.overall:U.packs[def.reward]?.name;
+    if(completed)return heading+tabs+hero+'<section class="ut-panel ecuador-sbc-complete"><h3>✓ DCP COMPLETADO</h3><p>Recompensa recibida · '+esc(rewardName)+'</p><button class="btn primary" data-ut-tab="club">Ver mi club →</button></section>';
     const requirements=ecuador?'11 cartas de Ecuador · Cualquier GRL y posición · Reservas o repetidos':def.count+' cartas'+(def.nationality?' de '+def.nationality:'')+' · '+def.min+'–'+def.max+' GRL'+(def.positions?' · Defensas: '+def.positions.join(', '):'')+(def.score?' · '+def.score+' puntos de artículo.':' · Reservas o repetidos')+(def.leagues?' · '+def.leagues+' ligas y '+def.nations+' nacionalidades como mínimo.':'');
     const progress=sbcSelection.size+'/'+def.count+' cartas'+(ecuador?' de Ecuador':def.score?' · '+(preview.score||0)+'/'+def.score+' puntos':' seleccionadas');
     const full=sbcSelection.size>=def.count,choices=eligible.map(p=>{
       const selected=sbcSelection.has(p.uid);
-      return '<div class="ut-sbc-card '+(selected?'selected':'')+'">'+card(p,'sbc-pick','id="ut-sbc-card-'+esc(p.uid)+'" data-uid="'+esc(p.uid)+'" aria-pressed="'+selected+'"'+(full&&!selected?' disabled':''))+'<span>'+(selected?'Seleccionada · ':'')+(ecuador?'Ecuador · ':def.score?U.itemScore(p)+' puntos · ':esc(p.nationality||p.pos)+' · ')+(p.duplicate?'Repetido':'Reserva')+'</span></div>';
+      const details=ecuador?'Ecuador':def.score?U.itemScore(p)+' puntos':
+        [p.nationality||p.pos,def.group&&p.leagueId!=='reference'?p.leagueLabel:'',def.young&&p.age?p.age+' años':''].filter(Boolean).join(' · ');
+      return '<div class="ut-sbc-card '+(selected?'selected':'')+'">'+card(p,'sbc-pick','id="ut-sbc-card-'+esc(p.uid)+'" data-uid="'+esc(p.uid)+'" aria-pressed="'+selected+'"'+(full&&!selected?' disabled':''))+'<span>'+(selected?'Seleccionada · ':'')+esc(details)+' · '+(p.duplicate?'Repetido':'Reserva')+'</span></div>';
     }).join('');
-    return heading+tabs+hero+'<section class="ut-sbc-status"><div><h3>'+def.name+'</h3><p>'+requirements+'</p><b>'+progress+'</b></div><div class="ecuador-sbc-actions">'+
-      (rewardCard?'<button class="btn" data-ut="sbc-auto" '+(eligible.length<def.count?'disabled':'')+'>Elegir los '+def.count+' de menor GRL</button>':'')+
+    const checks=(preview.checks||[]).map(rule=>'<li class="'+(rule.met?'met':'')+'"><span>'+esc(rule.label)+'</span><b>'+rule.value.toLocaleString('es-EC',{maximumFractionDigits:2})+' / '+rule.target+'</b></li>').join('');
+    return heading+tabs+hero+'<section class="ut-sbc-status"><div><h3>'+esc(def.name)+'</h3><p>'+requirements+'</p><b>'+progress+'</b><p>Recompensa · '+esc(rewardName)+(def.once?' · Una vez por club':'')+'</p>'+(checks?'<ul class="ut-dcp-checks">'+checks+'</ul>':'')+'</div><div class="ecuador-sbc-actions">'+
+      (rewardCard&&!def.group?'<button class="btn" data-ut="sbc-auto" '+(eligible.length<def.count?'disabled':'')+'>Elegir los '+def.count+' de menor GRL</button>':'')+
       '<button class="btn primary" data-ut="sbc-review" '+(!preview.ok?'disabled':'')+'>Revisar entrega →</button></div></section>'+
       (full?'<p class="save-info" role="status">Cupo completo. Desmarca una carta para elegir otra.</p>':'')+'<div class="ut-card-grid">'+choices+'</div>'+(eligible.length?'':ecuador?'<p>No tienes reservas ecuatorianas elegibles. Los titulares se protegen: cámbialos desde Plantilla si quieres usar sus cartas.</p>':'<p>No tienes reservas elegibles. Recibe cartas en la tienda o en el mercado.</p>');
   }
@@ -165,7 +226,7 @@ const AuraUTUI=(()=>{
       (eligible.length?'':'<p>Las cartas de tu club ya no tienen evoluciones disponibles.</p>');
   }
   function championsEvent(){return typeof AuraChampionsEvent!=='undefined'?AuraChampionsEvent.view(club,pool()):'<p>Champions está cargando. Recarga AURA.</p>';}
-  function currentEvents(){if(cleanStart()){const promos=typeof AuraPromotionsView!=='undefined'?AuraPromotionsView.view(club,pool(),promotionFeed):'';return '<section class="ut-current-events">'+(promos||title('AURA / UN NUEVO COMIENZO','PROMOCIONES DEL CREADOR.','Las nuevas promociones publicadas desde el panel aparecerán aquí. Tu once inicial ya está en Mi club.'))+'</section>';}return (typeof AuraPromotionsView!=='undefined'?AuraPromotionsView.view(club,pool(),promotionFeed):'')+AuraCurrentEvents.view(club,pool());}
+  function currentEvents(){const shortcut=promotionShortcut();if(cleanStart()){const promos=typeof AuraPromotionsView!=='undefined'?AuraPromotionsView.view(club,pool(),promotionFeed):'';return shortcut+'<section class="ut-current-events">'+(promos||title('AURA / UN NUEVO COMIENZO','PROMOCIONES DEL CREADOR.','Las nuevas promociones publicadas desde el panel aparecerán aquí. Tu once inicial ya está en Mi club.'))+'</section>';}return shortcut+(typeof AuraPromotionsView!=='undefined'?AuraPromotionsView.view(club,pool(),promotionFeed):'')+AuraCurrentEvents.view(club,pool());}
   function magiaEvent(){return AuraMagiaEvent.view(club,pool());}
   function barcelonaEvent(){return AuraBarcelonaEvent.view(club,pool());}
   function murallaEvent(){return AuraMurallaEvent.view(club,pool());}
@@ -182,7 +243,7 @@ const AuraUTUI=(()=>{
     if(result.ok){Object.assign(club,result.club);starterStatus='';}
     else starterStatus=result.pending?'Preparando tus 11 jugadores iniciales de media 80…':result.error||'';
   }
-  function render(){ensureStarter();if(cleanStart()&&['magia','barcelona','muralla','flashback','champions'].includes(tab))tab='events';if(tab==='argentina')tab='events';if(!club)return '<div class="ut-shell">'+start()+'</div>';return '<div class="ut-shell">'+top()+'<nav class="ut-nav" aria-label="Ultimate Team">'+tabs.map(([id,label])=>'<button data-ut-tab="'+id+'" '+(id===tab||id==='events'&&['magia','barcelona','muralla','flashback','champions'].includes(tab)?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav>'+(utSaveStatus?'<p class="save-info" role="status">'+esc(utSaveStatus)+'</p>':'')+(starterStatus?'<p class="save-info" role="status">'+esc(starterStatus)+'</p>':'')+(['magia','barcelona','muralla','flashback','champions'].includes(tab)?'<div class="ut-event-breadcrumb"><button class="btn small" data-ut-tab="events">← Eventos actuales</button><span>TU COLECCIÓN / '+esc(tab==='barcelona'?'FC BARCELONA':tab.toUpperCase())+'</span></div>':'')+({home,events:currentEvents,squad,play,store,market,auctions:()=>globalThis.AuraAuctions?.appearance()??'',competitive,sbc,objectives,club:myClub,champions:championsEvent,magia:magiaEvent,barcelona:barcelonaEvent,muralla:murallaEvent,flashback:flashbackEvent,evolutions,backup,season}[tab]||home)()+'<footer class="ut-footnote">AURA UT · Guardado automático en este navegador · Monedas de juego · Atributos estimados por AURA</footer></div>';}
+  function render(){ensureStarter();if(cleanStart()&&['magia','barcelona','muralla','flashback','champions'].includes(tab))tab='events';if(tab==='argentina')tab='events';if(!club)return '<div class="ut-shell">'+start()+'</div>';return '<div class="ut-shell">'+top()+'<nav class="ut-nav" aria-label="Ultimate Team">'+tabs.map(([id,label])=>'<button data-ut-tab="'+id+'" '+(id===tab||id==='events'&&['magia','barcelona','muralla','flashback','champions'].includes(tab)?'aria-current="page"':'')+'>'+label+'</button>').join('')+'</nav>'+(utSaveStatus?'<p class="save-info" role="status">'+esc(utSaveStatus)+'</p>':'')+(starterStatus?'<p class="save-info" role="status">'+esc(starterStatus)+'</p>':'')+(['magia','barcelona','muralla','flashback','champions'].includes(tab)?'<div class="ut-event-breadcrumb"><button class="btn small" data-ut-tab="events">← Eventos actuales</button><span>TU COLECCIÓN / '+esc(tab==='barcelona'?'FC BARCELONA':tab.toUpperCase())+'</span></div>':'')+({home,events:currentEvents,promotions,squad,play,store,market,auctions:()=>globalThis.AuraAuctions?.appearance()??'',competitive,sbc,objectives,club:myClub,champions:championsEvent,magia:magiaEvent,barcelona:barcelonaEvent,muralla:murallaEvent,flashback:flashbackEvent,evolutions,backup,season}[tab]||home)()+'<footer class="ut-footnote">AURA UT · Guardado automático en este navegador · Monedas de juego · Atributos estimados por AURA</footer></div>';}
   function reveal(){const p=club.lastPack[packIndex];if(!p)return;openModal('SOBRE ABIERTO','<div class="ut-reveal '+(p.overall>=86?'walkout':'')+(U.isChampions?.(p)?' champions-walkout':'')+'"><span class="eyebrow">'+(U.isChampions?.(p)?'✦ CHAMPIONS · 89 GRL':p.overall>=86?'JUGADOR DESTACADO':p.overall>=82?'CARTA ESPECIAL DE TU SOBRE':'NUEVO JUGADOR')+'</span>'+card(p)+'<p>'+(p.duplicate?'Repetido: guardado para DCP o venta rápida.':'Añadido a tu club.')+'</p><button class="btn primary" data-ut="reveal-next">'+(packIndex<club.lastPack.length-1?'Ver siguiente carta →':'Ir a mi club →')+'</button><button class="btn subtle" data-ut="reveal-skip">Ver todas las cartas</button></div>');}
   function playMatch(requestedMode,requestedOpponent){
     if(requestedMode===U.argentina.id)return;
@@ -293,7 +354,7 @@ const AuraUTUI=(()=>{
   function handleClick(t){
     const d=t.dataset,legacy=d.tour?.startsWith('ut-')?d.tour.slice(3):null,action=d.ut||legacy;
     if(action==='argentina-buy'||action==='argentina-play')return true;
-    if(d.utTab){tab=d.utTab==='argentina'?'events':d.utTab;renderGame();return true;}if(d.utMode){if(d.utMode===U.argentina.id)return true;playMode=d.utMode;renderGame();return true;}if(d.utSbc&&U.challenges[d.utSbc]){sbcType=d.utSbc;sbcSelection.clear();renderGame();return true;}if(!action)return false;
+    if(d.utTab){tab=d.utTab==='argentina'?'events':d.utTab;renderGame();return true;}if(d.utMode){if(d.utMode===U.argentina.id)return true;playMode=d.utMode;renderGame();return true;}if(d.utSbc&&U.challenges[d.utSbc]){tab='sbc';sbcType=d.utSbc;sbcSelection.clear();renderGame();return true;}if(!action)return false;
     try{
       if(action==='ut-draft-start'&&Competition){Competition.begin(club);renderGame();return true;}
       if(action==='ut-draft-pick'&&Competition){Competition.pickDraft(club,pool(),fit,d.player);renderGame();return true;}
@@ -435,6 +496,23 @@ const AuraUTUI=(()=>{
       if(action==='play-season'&&Seasons){playMatch('season');return true;}
       if(action==='season-claim'&&Seasons){const amount=Seasons.claim(club,d.id);if(amount){renderGame();notify('Recompensa · +'+amount.toLocaleString('es-EC')+' monedas.');}return true;}
       if(action==='pack-odds'){showOdds(d.pack);return true;}
+      if(action==='edition-review'&&Content){
+        const offer=Content.offer(d.player);
+        if(!offer||U.editionPurchased(club,offer.id)||!affordable(offer.price))return true;
+        const player=U.promotionCard(offer.id,pool());
+        openModal('CONFIRMAR FICHAJE','<div class="ut-inspector">'+card(player)+'<p>'+esc(player.name)+' · '+esc(offer.editionName)+'</p><p>Precio total · <strong>'+coinsText(offer.price)+'</strong></p><button class="btn primary" data-ut="edition-confirm" data-player="'+esc(offer.id)+'">Fichar por '+coinsText(offer.price)+'</button></div>');
+        return true;
+      }
+      if(action==='edition-confirm'&&Content){
+        const result=commitClubChange(next=>{
+          const signed=U.buyEdition(next,d.player,pool());
+          if(signed.ok&&Seasons)Seasons.recordMarket(next,signed.player,signed.cost,'buy');
+          return signed;
+        });
+        if(result.error)notify(result.error);
+        else{closeModal();renderMain();notify(result.player.name+' se unió a tu club.');}
+        return true;
+      }
       if(action==='pack'){const r=U.draw(club,pool(),d.pack||'gold');if(r.error)notify(r.error);else{packIndex=0;renderGame();reveal();}}
       if(action==='reveal-next'){packIndex++;if(packIndex<club.lastPack.length)reveal();else{closeModal();tab='club';clubQuery='';renderGame();}}
       if(action==='reveal-skip'){closeModal();tab='club';clubQuery='';renderGame();}
@@ -456,14 +534,14 @@ const AuraUTUI=(()=>{
       if(action==='sbc-reward-close'){closeModal();return true;}
       if(action==='sbc-review'){const preview=U.sbcPreview(club,sbcType,[...sbcSelection]);if(preview.ok)openModal('CONFIRMAR ENTREGA DCP','<p>Estas '+preview.cards.length+' cartas saldrán de tu club y recibirás '+(U.sbcRewards[sbcType]?esc(U.sbcRewards[sbcType].name)+' '+U.sbcRewards[sbcType].overall+(sbcType==='ecuador'?' · Ecuador':''):U.packs[preview.reward].name)+'.</p><div class="ut-card-grid">'+preview.cards.map(p=>card(p)).join('')+'</div><button class="btn primary" data-ut="sbc-confirm">Entregar cartas y recibir recompensa →</button>');}
       if(action==='sbc-confirm'){
-        const r=U.submitSBC(club,sbcType,[...sbcSelection],pool());
+        const r=commitClubChange(next=>U.submitSBC(next,sbcType,[...sbcSelection],pool()),U.sbcRewards[sbcType]?'club':'sbc');
         if(r.error)notify(r.error);
         else{
           sbcSelection.clear();packIndex=0;
           if(r.kind==='player'){
-            tab='club';clubQuery='';renderGame();
+            clubQuery='';renderMain();
             openModal(sbcType==='ecuador'?'SBC ECUADOR COMPLETADO':'SBC COMPLETADO','<div class="ut-shell '+(sbcType==='ecuador'?'ecuador-sbc-reward':'sbc-star-reward')+'"><span class="ecuador-sbc-kicker">'+(sbcType==='ecuador'?'🇪🇨':'✦')+' TU NUEVO JUGADOR</span>'+card(r.cards[0])+'<h3>¡'+esc(r.cards[0].name.toUpperCase())+' '+r.cards[0].overall+' ES TUYO!</h3><p>La carta se ha guardado en tu club. Puedes colocarla en tu plantilla.</p><button class="btn primary" data-ut="sbc-reward-close">Ver en mi club →</button></div>');
-          }else{renderGame();reveal();}
+          }else{renderMain();reveal();}
         }
       }
       if(action==='battle-claim'){const r=U.claimBattles(club);if(r.error)notify(r.error);else{renderGame();notify('Serie completada: +'+r.coins+' monedas.');}}
@@ -472,6 +550,19 @@ const AuraUTUI=(()=>{
   }
   function change(e){
     const {id,value,checked}=e.target;
+    if(id==='ut-elite-edition'&&Content?.edition(value)){
+      selectedEdition=value;
+      renderMain();
+      document.getElementById(id)?.focus?.({preventScroll:true});
+      return;
+    }
+    if(id==='ut-dcp-challenge'&&U.challenges[value]){
+      sbcType=value;
+      sbcSelection.clear();
+      renderMain();
+      document.getElementById(id)?.focus?.({preventScroll:true});
+      return;
+    }
     if(id==='ut-formation'&&club){
       U.setFormation(club,value);renderGame();document.getElementById(id)?.focus?.({preventScroll:true});
       return;

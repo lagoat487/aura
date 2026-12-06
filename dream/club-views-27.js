@@ -1,6 +1,6 @@
 import * as Experience from './experience.js';
-import * as C from './career.js?v=27-10.4';
-import * as Club from './club-progress-27.js?v=27-fluido';
+import * as C from './career.js?v=11.2';
+import * as Club from './club-progress-27.js?v=11.2';
 import * as Revolution from './club-revolution-11.js';
 import * as Contests from './contest-11.js';
 
@@ -33,11 +33,14 @@ export function clubViews(ui) {
   }
   function standings(s,compact=false){
     const table=C.table(s), rank=table.findIndex(team=>team.id==='dream');
-    const start=compact?Math.max(0,Math.min(rank-2,3)):0;
+    const places=C.movementPlaces(s);
+    const start=compact?Math.max(0,Math.min(rank-2,table.length-5)):0;
     return `<div class="standings-scroll"><table class="dream-standings"><thead><tr><th scope="col">Pos.</th><th scope="col">Club</th>${compact?'':'<th scope="col">PJ</th><th scope="col">G</th><th scope="col">E</th><th scope="col">P</th>'}<th scope="col">DG</th><th scope="col">Pts.</th></tr></thead><tbody>${
       (compact?table.slice(start,start+5):table).map((team, index) => {
         const name=team.id==='dream'?s.clubName:team.name, difference=team.gf-team.ga;
-        return `<tr class="${team.id==='dream'?'dream-standing-own':''}"><td>${start+index+1}</td><th scope="row">${crest(name,team.id!=='dream')}${esc(name)}</th>${compact?'':`<td>${team.played}</td><td>${team.w}</td><td>${team.d}</td><td>${team.l}</td>`}<td>${difference>0?'+':''}${difference}</td><td><b>${team.pts}</b></td></tr>`;
+        const rank=start+index+1;
+        const zone=s.division>1&&rank<=places?'promotion':s.division<C.DIVISIONS.length&&rank>table.length-places?'relegation':'';
+        return `<tr class="${team.id==='dream'?'dream-standing-own':''}" data-league-zone="${zone}"><td>${rank}</td><th scope="row">${crest(name,team.id!=='dream')}${esc(name)}</th>${compact?'':`<td>${team.played}</td><td>${team.w}</td><td>${team.d}</td><td>${team.l}</td>`}<td>${difference>0?'+':''}${difference}</td><td><b>${team.pts}</b></td></tr>`;
       }).join('')}</tbody></table></div>`;
   }
   function iconTile(iconName,title,content,target,color=''){
@@ -91,7 +94,7 @@ export function clubViews(ui) {
     const s=state(), f=C.fixture(s), p=s.clubProgress;
     const table=C.table(s), position=table.findIndex(team=>team.id==='dream')+1;
     const points=table[position-1].pts;
-    const rounds=s.league.fixtures.length;
+    const total=C.seasonMatches(s), played=C.matchesPlayed(s);
     const nextPrize=Club.REWARDS.findIndex((reward,i)=>!p.claimed.includes(i));
     const reachableCups=Object.entries(Club.CUPS).filter(([id])=>Club.cupStatus(s,id)?.opponent).length;
     const freeTasks=Club.getTasks(s,'daily').filter(task=>!task.claimed&&task.value>=task.target).length;
@@ -106,12 +109,12 @@ export function clubViews(ui) {
       const label=`${game.opponent} ${game.ourGoals}–${game.theirGoals}`;
       return `<li class="rival-result ${outcome}" aria-label="${esc(label)}" title="${esc(label)}">${outcome}</li>`;
     }).join('');
-    return `${heading('AURA DREAM 11.1','Centro de carrera','','<div class="inline-actions">'+link(Experience.SHORTCUTS[quick],quick,'secondary')+(e.tutorial<4?btn(e.tutorial?'Continuar tutorial':'Tutorial','tutorial'):'')+'</div>')}
+    return `${heading('AURA DREAM 11.2','Centro de carrera','','<div class="inline-actions">'+link(Experience.SHORTCUTS[quick],quick,'secondary')+(e.tutorial<4?btn(e.tutorial?'Continuar tutorial':'Tutorial','tutorial'):'')+'</div>')}
       <div class="dream-home-grid">
         <section class="dream-feature" aria-label="Próximo partido">
           ${featured&&typeof portrait==='function'?'<img class="dream-feature-player" src="'+portrait(featured)+'" alt="" data-fallback="portrait">':''}
           <div class="feature-copy">
-            <span class="feature-overline">${f?`Jornada ${s.league.round+1} de ${rounds} · ${f.home?'Local':'Visitante'}`:'Temporada finalizada'}</span>
+            <span class="feature-overline">${f?`Jornada ${s.league.round+1} · ${f.home?'Local':'Visitante'}`:'Temporada finalizada'}</span>
             <h2>${esc(C.DIVISIONS[s.division-1])}</h2>
             ${f?`<div class="feature-fixture">${matchup}</div>`:`<p>Posición final · ${position}.º de ${table.length}</p>`}
             <div class="feature-actions">${btn(icon('play')+' '+(f?(s.pending?'Retomar partido':'Jugar partido'):'Nueva temporada'),f?'pre-match':'next-season',true)}${link('Editar once','team','secondary')}</div>
@@ -120,7 +123,7 @@ export function clubViews(ui) {
         <section class="dream-panel standings-preview">
           <div class="panel-heading"><div><span class="section-meta">${points} pts. · Temporada ${s.season}</span><h2>Clasificación</h2></div><b class="position-number">${position}.º</b></div>
           ${standings(s,true)}
-          <div class="dream-season-progress"><span>${s.league.round} de ${rounds} jornadas jugadas</span>${meter(s.league.round,rounds)}</div>
+          <div class="dream-season-progress"><span>${played} de ${total} partidos jugados</span>${meter(played,total)}</div>
           ${link('Ver calendario','league','secondary')}
         </section>
       </div>
@@ -163,7 +166,7 @@ export function clubViews(ui) {
   function league(){
     const s=state(), f=C.fixture(s);
     const leagueTable=C.table(s),position=leagueTable.findIndex(team=>team.id==='dream')+1,our=leagueTable[position-1];
-    const filter=ui.fixtureFilter(),played=s.league.round,total=s.league.fixtures.length;
+    const filter=ui.fixtureFilter(),played=C.matchesPlayed(s),total=C.seasonMatches(s),places=C.movementPlaces(s);
     const labels=[['upcoming','Próximos',total-played],['played','Jugados',played],['all','Todos',total]];
     const tally=new Map();
     for(const game of s.history.filter(game=>game.season===s.season)) {
@@ -173,10 +176,12 @@ export function clubViews(ui) {
     }
     const best=[...tally].sort((a,b)=>b[1]-a[1]).find(([id])=>player(id));
     const star=best&&player(best[0]);
-    return `${heading('Carrera',C.DIVISIONS[s.division-1],`Temporada ${s.season} · ${s.league.round}/${s.league.fixtures.length} jornadas`,btn(f?'Preparar partido':'Nueva temporada',f?'pre-match':'next-season',true))}
+    return `${heading('Carrera',C.DIVISIONS[s.division-1],`Temporada ${s.season} · ${leagueTable.length} equipos · ${played}/${total} partidos`,btn(f?'Preparar partido':'Nueva temporada',f?'pre-match':'next-season',true))}
       <div class="career-overview">
         <section class="dream-panel"><div class="panel-heading"><h2>Clasificación</h2><span class="section-meta">${position}.º · ${our.pts} pts.</span></div>${standings(s)}
-        <p class="section-note">${s.division===1?'La primera posición gana la Élite.':'Ascienden los dos primeros.'} ${s.division<8?'Descienden los dos últimos.':''}</p></section>
+        <p class="section-note">${
+          s.division===1?'El primer lugar gana la Élite.':'Ascienden los '+places+' primeros.'
+        } ${s.division<C.DIVISIONS.length?'Descienden los '+places+' últimos.':''}</p></section>
         <div class="panel-stack">
           <section class="dream-panel"><div class="panel-heading"><h2>Próximo encuentro</h2></div>${f?`<div class="fixture-mini">${crest(f.opponent.name,true)}<div><strong>${esc(f.opponent.name)}</strong><p>${f.home?'Local':'Visitante'} · Jornada ${s.league.round+1}</p></div></div>`:'<p>Temporada completada.</p>'}</section>
           <section class="dream-panel scorer-panel"><div class="panel-heading"><h2>Goleador del club</h2></div>${star?`<img src="${portrait(star)}" alt="" data-fallback="portrait"><div><strong>${esc(star.name)}</strong><p>${best[1]} gol${best[1]===1?'':'es'} esta temporada</p></div>`:'<p>Los goles de tu equipo aparecerán aquí.</p>'}</section>
@@ -191,10 +196,11 @@ export function clubViews(ui) {
         </div>
         ${s.league.fixtures.flatMap((games,i)=>{
           const pair=games.find(game=>game.includes('dream'));
+          if(!pair)return [];
           const result=s.league.results[i]?.find(game=>game.h==='dream'||game.a==='dream');
           if((filter==='upcoming'&&result)||(filter==='played'&&!result))return [];
           const other=s.league.teams.find(team=>team.id===pair.find(id=>id!=='dream'));
-          const next=i===played;
+          const next=i===s.league.round;
           return `<div class="fixture-row${next?' fixture-next':''}"><span>J${i+1} · ${pair[0]==='dream'?'Local':'Visitante'}</span><strong>${esc(other.name)}</strong><b>${result?result.score.join('–'):next?'Próximo':'Pendiente'}</b></div>`;
         }).join('')||(filter==='played'?'<p>Aún no has jugado partidos de liga esta temporada.</p>':'<p>Ya completaste el calendario de esta temporada.</p>')}
       </section>`;

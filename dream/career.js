@@ -1,3 +1,8 @@
+import {
+  DIVISIONS, LEAGUE_SIZE, MOVEMENT_PLACES, MATCHES_PER_SEASON, DREAM, initialDivisions, validDivisions,
+  makeTeams, legacyTeams, legacyCalendar, calendar, applyScore, ordered, updateDivisions,
+} from './leagues.js?v=11.2';
+export { DIVISIONS, LEAGUE_SIZE, MOVEMENT_PLACES, MATCHES_PER_SEASON };
 export const VERSION = 3;
 export const SAVE_KEY = 'aura_dream_career_v03';
 export const WATCH_LIMIT = 20;
@@ -8,7 +13,6 @@ export const KEY_OPTIONS={
 export const keyLayout=settings=>Object.fromEntries(Object.entries(KEY_OPTIONS).map(([action,allowed])=>[
   action,allowed.includes(settings?.keys?.[action])?settings.keys[action]:allowed[0],
 ]));
-export const DIVISIONS = ['División Élite', 'División Legendaria', 'División Diamante', 'División Platino', 'División Oro', 'División Plata', 'División Bronce', 'División Academia'];
 export const FORMATIONS = {
   '4-3-3': ['GK','LB','CB','CB','RB','CM','CDM','CM','LW','ST','RW'],
   '4-4-2': ['GK','LB','CB','CB','RB','LM','CM','CM','RM','ST','ST'],
@@ -29,23 +33,20 @@ export function fits(p, role) {
   return groups.some(g=>g.includes(role)&&a.some(x=>g.includes(x)))?2:role==='GK'||a.includes('GK')?0:1;
 }
 export function lineupRating(s, byId) {return Math.round(s.lineup.reduce((n,id)=>n+(byId.get(id)?.overall||0),0)/11);}
-const CLUBS = ['Atlético del Puerto','Unión Capital','Sporting del Sur','Real Costa','Norte FC','Deportivo Valle','Estrella Azul'];
-export function makeSeason(division, season, clubName) {
-  const rating=95-division*4;
-  const teams=[{id:'dream',name:clubName,rating:0}, ...CLUBS.map((name,i)=>({id:'club'+i,name,rating:rating+(i%5)-2}))].map(t=>({...t,played:0,w:0,d:0,l:0,gf:0,ga:0,pts:0}));
-  let rotation=teams.map(t=>t.id), first=[];
-  for(let r=0;r<7;r++){
-    const games=[];
-    for(let j=0;j<4;j++){let h=rotation[j],a=rotation[7-j];if(r%2)[h,a]=[a,h];games.push([h,a]);}
-    first.push(games);rotation=[rotation[0],rotation[7],...rotation.slice(1,7)];
-  }
-  return {number:season,division,round:0,teams,fixtures:[...first,...first.map(g=>g.map(([h,a])=>[a,h]))],results:[],complete:false};
+export function makeSeason(division, season, clubName, divisions=initialDivisions(division)) {
+  const ids=divisions[division-1];
+  return {number:season,division,round:0,teams:makeTeams(ids,division,clubName),fixtures:calendar(ids),results:[],complete:false};
 }
-export function table(s) {return [...s.league.teams].sort((a,b)=>b.pts-a.pts||(b.gf-b.ga)-(a.gf-a.ga)||b.gf-a.gf||a.name.localeCompare(b.name));}
+export function table(s){return ordered(s.league.teams);}
+export function matchesPlayed(s){return s.league.teams.find(team=>team.id===DREAM).played;}
+export function seasonMatches(s){return s.league.teams.length===LEAGUE_SIZE?MATCHES_PER_SEASON:(s.league.teams.length-1)*2;}
+export function movementPlaces(s){return s.league.teams.length===LEAGUE_SIZE?MOVEMENT_PLACES:2;}
 export function fixture(s) {
   if(s.league.complete)return null;
-  const g=s.league.fixtures[s.league.round].find(g=>g.includes('dream'));
-  const other=g.find(id=>id!=='dream');return {home:g[0]==='dream',opponent:s.league.teams.find(t=>t.id===other),pair:g};
+  const pair=s.league.fixtures[s.league.round]?.find(match=>match.includes(DREAM));
+  if(!pair)return null;
+  const opponent=s.league.teams.find(team=>team.id===pair.find(id=>id!==DREAM));
+  return {home:pair[0]===DREAM,opponent,pair};
 }
 function chooseStarter(players,random){
   const picked=[];
@@ -59,7 +60,8 @@ function chooseStarter(players,random){
 export function newCareer(players,seed=Date.now()) {
   const roster=chooseStarter(players,seeded(seed));
   const s={version:VERSION,clubName:'AURA DREAM FC',coins:7000,seed,marketRound:0,market:[],watchlist:[],roster,lineup:roster.slice(0,11),formation:'4-3-3',division:8,season:1,played:0,stadium:1,captainPicked:false,history:[],pending:null,settings:{difficulty:'normal',duration:120,camera:'broadcast',quality:'high',stadium:'night',sound:false},createdAt:new Date().toISOString()};
-  s.league=makeSeason(s.division,s.season,s.clubName);rotateMarket(s,players);return s;
+  s.leagueSystem=initialDivisions(s.division);
+  s.league=makeSeason(s.division,s.season,s.clubName,s.leagueSystem);rotateMarket(s,players);return s;
 }
 export function rotateMarket(s,players) {
   const old=new Set(s.market),owned=new Set(s.roster), random=seeded(s.seed+s.marketRound*13991+773);
@@ -114,11 +116,6 @@ export function pickCaptain(s,p,byId){
   const roles=FORMATIONS[s.formation];const slot=roles.map((r,i)=>({i,score:fits(p,r)*100-(byId.get(s.lineup[i])?.overall||0)})).sort((a,b)=>b.score-a.score)[0].i;
   s.lineup[slot]=p.id;
 }
-function applyScore(teams,homeId,awayId,h,a){
-  const home=teams.find(t=>t.id===homeId),away=teams.find(t=>t.id===awayId);
-  home.played++;away.played++;home.gf+=h;home.ga+=a;away.gf+=a;away.ga+=h;
-  if(h>a){home.w++;away.l++;home.pts+=3;}else if(h<a){away.w++;home.l++;away.pts+=3;}else{home.d++;away.d++;home.pts++;away.pts++;}
-}
 function poisson(lambda,rnd){let p=1,k=0,L=Math.exp(-lambda);do{k++;p*=rnd();}while(p>L&&k<9);return k-1;}
 export function simulateScore(homeRating,awayRating,rnd=Math.random){return [Math.min(6,poisson(Math.max(.25,1.4+(homeRating-awayRating)*.045),rnd)),Math.min(6,poisson(Math.max(.2,1.1+(awayRating-homeRating)*.045),rnd))];}
 export function beginMatch(s){
@@ -130,34 +127,112 @@ export function matchParticipants(s,result){
   const substitutes=Array.isArray(result.participants)?result.participants.filter(id=>s.roster.includes(id)&&!s.lineup.includes(id)):[];
   return [...s.lineup,...new Set(substitutes)].slice(0,s.lineup.length+3);
 }
+function settleMatchday(s, score, random, byClub) {
+  const league=s.league;
+  const results=league.fixtures[league.round].map(([h,a])=>{
+    const home=byClub.get(h),away=byClub.get(a);
+    const goals=h===DREAM||a===DREAM?score:simulateScore(home.rating,away.rating,random);
+    applyScore(home,away,...goals);
+    return {h,a,score:goals};
+  });
+  league.results.push(results);
+  league.round++;
+  league.complete=league.round===league.fixtures.length;
+}
 export function finishMatch(s,result,players,byId){
   if(!s.pending||result.id!==s.pending.id)throw Error('Este resultado ya se guardó o no corresponde al partido.');
   const {homeGoals,awayGoals}=result;
   if(!Number.isInteger(homeGoals)||!Number.isInteger(awayGoals)||homeGoals<0||awayGoals<0||homeGoals>50||awayGoals>50)throw Error('Marcador no válido.');
   const p=s.pending,f=fixture(s),ourGoals=p.home?homeGoals:awayGoals,theirGoals=p.home?awayGoals:homeGoals;
-  const random=seeded(s.seed+s.played*1009+321),roundResults=[];
-  for(const [h,a] of s.league.fixtures[s.league.round]){
-    const ht=s.league.teams.find(t=>t.id===h),at=s.league.teams.find(t=>t.id===a);
-    const score=h==='dream'||a==='dream'?[homeGoals,awayGoals]:simulateScore(ht.rating,at.rating,random);
-    applyScore(s.league.teams,h,a,...score);roundResults.push({h,a,score});
-  }
+  const random=seeded(s.seed+s.played*1009+321);
+  const byClub=new Map(s.league.teams.map(team=>[team.id,team]));
+  const round=s.league.round+1;
+  settleMatchday(s,[homeGoals,awayGoals],random,byClub);
+  while(!s.league.complete&&!fixture(s))settleMatchday(s,null,random,byClub);
   const win=ourGoals>theirGoals,draw=ourGoals===theirGoals;
   const reward=result.mode==='abandoned'?0:350+(win?500:draw?200:0)+Math.min(ourGoals,10)*45+s.stadium*50;
   s.coins+=reward;s.played++;
   const participants=matchParticipants(s,result);
-  const record={id:p.id,season:s.season,round:s.league.round+1,opponent:f.opponent.name,home:p.home,homeGoals,awayGoals,ourGoals,theirGoals,reward,mode:result.mode||'3d',shots:result.shots||[0,0],
+  const record={id:p.id,season:s.season,round,opponent:f.opponent.name,home:p.home,homeGoals,awayGoals,ourGoals,theirGoals,reward,mode:result.mode||'3d',shots:result.shots||[0,0],
     participants,scorers:Array.isArray(result.scorers)?result.scorers.filter(id=>participants.includes(id)).slice(0,ourGoals):[]};
-  s.history.unshift(record);s.history=s.history.slice(0,100);s.league.results.push(roundResults);s.league.round++;s.league.complete=s.league.round>=14;s.pending=null;
+  s.history.unshift(record);s.history=s.history.slice(0,100);s.pending=null;
   rotateMarket(s,players);return record;
 }
 export function nextSeason(s){
   if(!s.league.complete)throw Error('La temporada todavía no ha terminado.');
-  const rank=table(s).findIndex(t=>t.id==='dream')+1;let movement='Permanencia';
-  if(rank<=2&&s.division>1){s.division--;movement='Ascenso';s.coins+=2000;}
-  else if(rank>=7&&s.division<8){s.division++;movement='Descenso';}
+  const rank=table(s).findIndex(team=>team.id===DREAM)+1;
+  const oldDivision=s.division;
+  if(s.leagueSystem){
+    s.leagueSystem=updateDivisions(s,simulateScore,seeded);
+    s.division=s.leagueSystem.findIndex(ids=>ids.includes(DREAM))+1;
+  }else{
+    const places=movementPlaces(s);
+    if(rank<=places&&s.division>1)s.division--;
+    else if(rank>s.league.teams.length-places&&s.division<DIVISIONS.length)s.division++;
+    s.leagueSystem=initialDivisions(s.division);
+  }
+  let movement='Permanencia';
+  if(s.division<oldDivision){movement='Ascenso';s.coins+=2000;}
+  else if(s.division>oldDivision)movement='Descenso';
   else if(rank===1&&s.division===1){movement='Campeón de Élite';s.coins+=5000;}
-  s.season++;s.league=makeSeason(s.division,s.season,s.clubName);return movement;
+  s.season++;
+  s.league=makeSeason(s.division,s.season,s.clubName,s.leagueSystem);
+  return movement;
 }
+
+const tableFields=['played','w','d','l','gf','ga','pts'];
+const validGoals=value=>Number.isInteger(value)&&value>=0&&value<=50;
+
+function validLeague(s){
+  const league=s.league;
+  if(!league||league.division!==s.division||league.number!==s.season)return false;
+  const legacy=s.leagueSystem===undefined;
+  const legacyRounds=league.legacyRounds??0;
+  if(!Number.isInteger(legacyRounds)||legacyRounds<0||legacyRounds>14||(legacy&&legacyRounds))return false;
+  if(!legacy&&!validDivisions(s.leagueSystem,s.division))return false;
+  const ids=legacy?legacyTeams():s.leagueSystem[s.division-1];
+  if(legacyRounds&&legacyTeams().some((id,index)=>ids[index]!==id))return false;
+  const expected=legacy?legacyCalendar():calendar(ids,legacyRounds);
+  if(JSON.stringify(league.fixtures)!==JSON.stringify(expected)||
+    !Number.isInteger(league.round)||league.round<0||league.round>expected.length||
+    league.complete!==(league.round===expected.length)||
+    !Array.isArray(league.results)||league.results.length!==league.round||
+    !Array.isArray(league.teams)||league.teams.length!==ids.length||
+    new Set(league.teams.map(team=>team?.id)).size!==ids.length)return false;
+  const stats=new Map(makeTeams(ids,s.division,s.clubName).map(team=>[team.id,team]));
+  for(const [index,round] of league.results.entries()){
+    const games=expected[index];
+    if(!Array.isArray(round)||round.length!==games.length)return false;
+    for(const [game,result] of round.entries()){
+      const [home,away]=games[game];
+      if(result?.h!==home||result?.a!==away||!Array.isArray(result.score)||result.score.length!==2||!result.score.every(validGoals))return false;
+      applyScore(stats.get(home),stats.get(away),...result.score);
+    }
+  }
+  const current=expected[league.round]?.find(pair=>pair.includes(DREAM));
+  if(!league.complete&&!current)return false;
+  if(s.pending&&(!current||s.pending.season!==s.season||s.pending.round!==league.round||
+    typeof s.pending.id!=='string'||s.pending.opponent!==current.find(id=>id!==DREAM)||s.pending.home!==(current[0]===DREAM)))return false;
+  return league.teams.every(team=>{
+    const row=stats.get(team?.id);
+    return row&&typeof team.name==='string'&&team.name.length<=40&&Number.isFinite(team.rating)&&
+      tableFields.every(field=>team[field]===row[field]);
+  });
+}
+
+function expandSavedLeague(s){
+  if(s.leagueSystem||s.league.complete)return;
+  const league=s.league;
+  // Reserve even the next unplayed game so a pending match stays intact.
+  const legacyRounds=league.round+1;
+  s.leagueSystem=initialDivisions(s.division);
+  const ids=s.leagueSystem[s.division-1];
+  const existing=new Map(league.teams.map(team=>[team.id,team]));
+  league.teams=makeTeams(ids,s.division,s.clubName).map(team=>existing.get(team.id)??team);
+  league.fixtures=calendar(ids,legacyRounds);
+  league.legacyRounds=legacyRounds;
+}
+
 export function validateSave(value,byId){
   const fail=()=>{throw Error('Esta copia no es una partida válida de AURA DREAM v0.3.');};
   if(!value||value.version!==VERSION||!Array.isArray(value.roster)||value.roster.length<11||value.roster.length>32)fail();
@@ -170,14 +245,9 @@ export function validateSave(value,byId){
   const watched=value.watchlist??[];
   if(!Array.isArray(watched)||watched.length>WATCH_LIMIT||new Set(watched).size!==watched.length||watched.some(id=>!byId.has(id)))fail();
   if(typeof value.clubName!=='string'||value.clubName.length<1||value.clubName.length>28||!Number.isInteger(value.stadium)||value.stadium<1||value.stadium>10)fail();
-  const l=value.league;if(!l||l.division!==value.division||l.number!==value.season||!Number.isInteger(l.round)||l.round<0||l.round>14||l.complete!==(l.round===14))fail();
-  const template=makeSeason(value.division,value.season,value.clubName);
-  if(JSON.stringify(l.fixtures)!==JSON.stringify(template.fixtures)||!Array.isArray(l.teams)||l.teams.length!==8||new Set(l.teams.map(t=>t.id)).size!==8)fail();
-  for(const t of l.teams){if(!template.teams.some(x=>x.id===t.id)||typeof t.name!=='string'||t.name.length>40)fail();for(const k of ['played','w','d','l','gf','ga','pts'])if(!Number.isInteger(t[k])||t[k]<0||t[k]>1000)fail();if(t.played!==l.round||t.w+t.d+t.l!==t.played||t.pts!==t.w*3+t.d)fail();}
-  if(!Array.isArray(l.results)||l.results.length!==l.round||!Array.isArray(value.history)||value.history.length>100)fail();
+  if(!validLeague(value)||!Array.isArray(value.history)||value.history.length>100)fail();
   if(value.history.some(h=>!h||typeof h.opponent!=='string'||typeof h.id!=='string'||['ourGoals','theirGoals','reward'].some(k=>!Number.isFinite(h[k]))))fail();
   if(!value.settings||!['easy','normal','hard','adaptive'].includes(value.settings.difficulty)||![90,120,180].includes(value.settings.duration)||!['broadcast','wide','stadium','tele','immersive'].includes(value.settings.camera))fail();
-  if(value.pending&&(value.pending.season!==value.season||value.pending.round!==l.round||typeof value.pending.id!=='string'||!l.teams.some(t=>t.id===value.pending.opponent)))fail();
   if(value.settings.quality!==undefined&&!['low','medium','high','ultra','fluid'].includes(value.settings.quality))fail();
   if(value.settings.stadium!==undefined&&!['night','sunset','day'].includes(value.settings.stadium))fail();
   if(value.settings.weather!==undefined&&!['clear','rain','fog','snow','dynamic'].includes(value.settings.weather))fail();
@@ -185,5 +255,6 @@ export function validateSave(value,byId){
   if(value.settings.keys)result.settings.keys=keyLayout(value.settings);
   if(value.settings.touchSize!==undefined&&!['compact','standard','large'].includes(value.settings.touchSize))result.settings.touchSize='standard';
   result.watchlist=watched.filter(id=>!value.roster.includes(id));
+  expandSavedLeague(result);
   return result;
 }

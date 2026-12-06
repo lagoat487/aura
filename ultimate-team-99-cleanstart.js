@@ -1,5 +1,9 @@
 /* AURA UT club economy and progression. All coins/items are session-only game data. */
-(function(root,factory){const api=factory(typeof module==="object"&&module.exports?require("./squad"):root.AuraSquad);if(typeof module==="object"&&module.exports)module.exports=api;else root.AuraUT=api;})(typeof globalThis!=="undefined"?globalThis:this,function(Squad){
+(function(root,factory){
+  const common=typeof module==="object"&&module.exports;
+  const api=common?factory(require("./squad"),require("./ultimate-content-112")):factory(root.AuraSquad,root.AuraUTContent112);
+  if(common)module.exports=api;else root.AuraUT=api;
+})(typeof globalThis!=="undefined"?globalThis:this,function(Squad,Content){
   "use strict";
   // Runtime permission restored only after this browser's private receipt is checked.
   // Saved/exported clubs keep an ordinary finite balance.
@@ -17,6 +21,7 @@
     champions86:{name:"Champions 86+",cost:25000,count:1,min:86,max:92,guaranteed:86,championsChance:.08},
     championsTriple86:{name:"Triple Champions 86+",cost:70000,count:3,min:86,max:92,guaranteed:86,championsChance:.08}
   });
+  Object.assign(packs,Content?.rewards);
   const challenges={silver:{name:"De plata a oro",count:3,min:65,max:74,score:900,reward:"gold"},gold:{name:"Mejora 82+",count:3,min:75,max:83,score:1900,reward:"premium"},elite:{name:"Desafío élite 82+",count:4,min:82,max:90,score:4400,reward:"premium"}};
   challenges.revolution={name:"Conexiones internacionales",count:5,min:72,max:92,score:2800,reward:"premium",leagues:2,nations:3};
   challenges.ecuador={name:"🇪🇨 Moisés Caicedo 87",count:11,min:1,max:99,score:0,nationality:"Ecuador",reward:"ecuador-caicedo",once:true};
@@ -29,13 +34,15 @@
     defensa:{name:"Muro defensivo · Rúben Dias 90",count:6,min:80,max:99,score:0,positions:["DFC","LI","LD"],reward:"star-ruben-dias",once:true},
     leyenda:{name:"Ícono mundial · Messi 92",count:11,min:83,max:99,score:0,reward:"star-messi",once:true}
   });
+  Object.assign(challenges,Content?.challenges);
   const sbcRewards=Object.freeze({
     ecuador:ecuadorSbc,
     cantera:Object.freeze({id:"sbc-stars",cardId:"sbc:star-gavi",name:"Gavi",overall:88,pos:"MC",nationality:"España",playerId:"264240"}),
     brasil:Object.freeze({id:"sbc-stars",cardId:"sbc:star-neymar",name:"Neymar Júnior",overall:90,pos:"EI",nationality:"Brasil",playerId:"190871",aliases:["Neymar","Neymar Jr","Neymar DA Silva Santos Júnior"]}),
     albiceleste:Object.freeze({id:"sbc-stars",cardId:"sbc:star-di-maria",name:"Ángel Di María",overall:89,pos:"ED",nationality:"Argentina",playerId:"183898"}),
     defensa:Object.freeze({id:"sbc-stars",cardId:"sbc:star-ruben-dias",name:"Rúben Dias",overall:90,pos:"DFC",nationality:"Portugal",playerId:"239818"}),
-    leyenda:Object.freeze({id:"sbc-stars",cardId:"sbc:star-messi",name:"Lionel Messi",overall:92,pos:"MCO",nationality:"Argentina",playerId:"158023",aliases:["Messi"]})
+    leyenda:Object.freeze({id:"sbc-stars",cardId:"sbc:star-messi",name:"Lionel Messi",overall:92,pos:"MCO",nationality:"Argentina",playerId:"158023",aliases:["Messi"]}),
+    ...Content?.players
   });
   function sbcRewardCard(type,pool=[]){
     const def=sbcRewards[type];if(!def)return null;
@@ -289,9 +296,11 @@
   function rating(u){return Math.round(u.xi.reduce((n,id)=>n+(u.owned.find(p=>p.id===id)?.overall||0),0)/11);}
   function addCards(u,cards){return cards.map(p=>{const copy={...p};if(u.owned.some(q=>q.id===p.id)){copy.duplicate=true;copy.uid="duplicate:"+(++u.serial);u.duplicates.push({...copy});}else u.owned.push(copy);return copy;});}
   function draw(u,pool,type,rng=Math.random,free=false){
-    const def=packs[type];if(!def)return {error:"Este sobre no existe."};if(!free&&!canAfford(u,def.cost))return {error:"No tienes monedas suficientes."};
+    const def=packs[type];if(!def)return {error:"Este sobre no existe."};
+    if(def.dcpOnly&&!free)return {error:"Este sobre se consigue al completar un DCP."};
+    if(!free&&!canAfford(u,def.cost))return {error:"No tienes monedas suficientes."};
     if(def.championsChance)return drawPromotional(u,pool,def,rng,free);
-    const candidates=pool.filter(p=>p.real&&!isChampions(p)&&p.overall>=def.min&&p.overall<=def.max),chosen=[],used=new Set();
+    const candidates=pool.filter(p=>p.real&&!isChampions(p)&&(!def.dcpOnly||!p.event)&&p.overall>=def.min&&p.overall<=def.max),chosen=[],used=new Set();
     if(candidates.length<def.count)return {error:"No hay suficientes jugadores disponibles para este sobre."};
     for(let i=0;i<def.count;i++){
       const minimum=i===0&&def.guaranteed?def.guaranteed:def.min;
@@ -336,6 +345,8 @@
     return selected;
   }
   function price(p){
+    const edition=p?.event==="elite-112"&&Content?.offer(p.id);
+    if(edition)return edition.price;
     if(p?.event==='admin-promo'&&Number.isSafeInteger(p.promoPrice)&&p.promoPrice>=0)return p.promoPrice;
     if(isChampions(p))return 0;
     const magic=p?.event===magia.id&&magia.cards.find(x=>x.id===p.id&&x.overall===p.overall);
@@ -351,7 +362,7 @@
     if(arg)return arg.price;return Math.round((p.overall<65?300:p.overall<75?700+(p.overall-65)*80:p.overall<84?1200+Math.pow(p.overall-74,2)*160:18000*Math.pow(1.6,p.overall-84))/50)*50;}
   function marketPrice(u,p){
     const base=price(p);
-    if(p?.event==='admin-promo')return base;
+    if(p?.event==='admin-promo'||p?.event==='elite-112')return base;
     if(!u||p?.event===sigma.id||p?.event===argentina.id||p?.event===flashback.id||p?.event===muralla.id||p?.event===barcelona.id||p?.event===magia.id||!Number.isSafeInteger(u.played)||u.played<=0)return base;
     let hash=0;for(const ch of String(p.id))hash=(Math.imul(hash,31)+ch.charCodeAt(0))>>>0;
     // Offline market trend is predictable for a given matchday and card;
@@ -360,7 +371,7 @@
     return Math.max(100,Math.round(base*(1+cycle*.025)/50)*50);
   }
   function evolutionCost(p){
-    if(!p||p.adminPromoId||isChampions(p)||!Number.isInteger(p.overall)||(p.event===sigma.id||p.event===argentina.id||p.event===flashback.id||p.event===muralla.id||p.event===ecuadorSbc.id||p.event==="sbc-stars"||p.event===barcelona.id||p.event===magia.id)||(p.evolutionLevel||0)>=2||p.overall>90)return null;
+    if(!p||p.adminPromoId||isChampions(p)||!Number.isInteger(p.overall)||(p.event===sigma.id||p.event===argentina.id||p.event===flashback.id||p.event===muralla.id||p.event===ecuadorSbc.id||p.event==="sbc-stars"||p.event==="sbc-112"||p.event==="elite-112"||p.event===barcelona.id||p.event===magia.id)||(p.evolutionLevel||0)>=2||p.overall>90)return null;
     return Math.max(1500,Math.round((p.overall-60)*400/50)*50);
   }
   function evolve(u,id){
@@ -377,6 +388,7 @@
   }
   function buy(u,player){if(!player?.real||!player.id)return {error:"Jugador no disponible."};
     if(isChampions(player))return {error:"Las cartas Champions solo se consiguen en sobres promocionales 86+."};
+    if(player.event==="elite-112"||String(player.id).startsWith("elite112:"))return {error:"Consigue esta edición en Promociones."};
     if(player.event===ecuadorSbc.id||player.id===ecuadorSbc.cardId)return {error:"Esta carta es exclusiva del DCP Ecuador."};
     if(player.event==="sbc-stars"||String(player.id).startsWith("sbc:"))return {error:"Esta carta es exclusiva de los SBC."};
     if((player.event===magia.id||String(player.id).startsWith("magia:"))&&
@@ -393,13 +405,36 @@
     if(player.event===flashback.id&&!flashback.cards.some(p=>p.id===player.id&&p.name===player.name&&p.overall===player.overall&&p.pos===player.pos))
       return {error:"Carta Flashback no disponible."};if(player.event===sigma.id&&!sigma.cards.some(p=>p.id===player.id&&p.overall===player.overall))return {error:"Carta Ultimate Sigma no disponible."};
     if(player.event===argentina.id&&!argentina.cards.some(p=>p.id===player.id&&p.overall===player.overall&&p.price>=300000&&p.price<=500000))return {error:"Carta Liga Argentina no disponible."};if(u.owned.some(p=>p.id===player.id))return {error:"Este jugador ya está en tu club."};const cost=marketPrice(u,player);if(!canAfford(u,cost))return {error:"No tienes monedas suficientes."};spend(u,cost);u.owned.push({...player,tradeable:true});u.purchases++;return {ok:true,cost};}
+  function promotionCard(id,pool=[]){
+    const offer=Content?.offer(id);
+    return offer?Content.cardFor(offer,pool):null;
+  }
+  function editionPurchased(u,id){
+    return Boolean(u.promo112Receipts?.includes(id)||u.owned.some(p=>p.id===id)||u.duplicates.some(p=>p.id===id));
+  }
+  function buyEdition(u,id,pool=[]){
+    const offer=Content?.offer(id);
+    if(!offer)return {error:"Esta edición no está disponible."};
+    if(editionPurchased(u,id))return {error:"Ya compraste esta edición."};
+    if(u.owned.length>=8000)return {error:"Tu club está lleno."};
+    const player=promotionCard(id,pool);
+    if(!spend(u,offer.price))return {error:"No tienes monedas suficientes."};
+    u.owned.push(player);
+    u.promo112Receipts=[...(u.promo112Receipts||[]),id];
+    u.purchases++;
+    return {ok:true,player,cost:offer.price};
+  }
   function quickSell(u,id,duplicate=false){
     const list=duplicate?u.duplicates:u.owned,index=list.findIndex(p=>(duplicate?p.uid:p.id)===id),p=list[index];if(!p)return {error:"Esta carta ya no está disponible."};if(!duplicate&&u.xi.includes(id))return {error:"Quita esta carta del once antes de venderla."};if(!p.tradeable)return {error:"Esta carta es intransferible; puedes usarla en DCP."};
     const coins=Math.max(100,Math.round(price(p)*.2));list.splice(index,1);u.coins+=coins;return {ok:true,coins};
   }
   function itemScore(p){return Math.max(1,p.overall-50)**2;}
-  function sbcCompleted(u,type){return !!challenges[type]?.once&&
-    ((Array.isArray(u.sbcCompleted)&&u.sbcCompleted.includes(type))||u.owned.concat(u.duplicates).some(p=>p.id===sbcRewards[type]?.cardId));}
+  function sbcCompleted(u,type){
+    if(!challenges[type]?.once)return false;
+    if(u.sbcCompleted?.includes(type))return true;
+    const rewardId=sbcRewards[type]?.cardId;
+    return Boolean(rewardId&&(u.owned.some(p=>p.id===rewardId)||u.duplicates.some(p=>p.id===rewardId)));
+  }
   // Match country labels across catalogue and event languages without rewriting cards.
   const nationAliases={
     ecuador:["ecuador","ecu","ecuatoriano","ecuatoriana"],espana:["espana","spain","esp"],brasil:["brasil","brazil","bra"],argentina:["argentina","arg"],
@@ -407,7 +442,7 @@
     "paises bajos":["paises bajos","holland","netherlands"],inglaterra:["inglaterra","england"],
     polonia:["polonia","poland"],croacia:["croacia","croatia"],dinamarca:["dinamarca","denmark"],
     suecia:["suecia","sweden"],belgica:["belgica","belgium"],egipto:["egipto","egypt"],
-    marruecos:["marruecos","morocco"],noruega:["noruega","norway"]
+    marruecos:["marruecos","morocco"],noruega:["noruega","norway"],italia:["italia","italy"],portugal:["portugal"],colombia:["colombia"]
   };
   function nationKey(value){const key=normalizeName(value);return Object.keys(nationAliases).find(nation=>nationAliases[nation].includes(key))||key;}
   function sameNation(value,required){return (nationAliases[normalizeName(required)]||[normalizeName(required)]).includes(normalizeName(value));}
@@ -416,30 +451,72 @@
     return u.owned.filter(p=>!u.xi.includes(p.id)).map(p=>({...p,uid:p.id})).concat(u.duplicates)
       .filter(p=>p.overall>=def.min&&p.overall<=def.max&&(!def.nationality||sameNation(p.nationality||p.country||p.nation,def.nationality))&&(!def.positions||def.positions.includes(p.pos)));
   }
+  const sbcRoles={
+    keeper:["Porteros",["POR"]],
+    defense:["Defensas",["LI","DFC","LD"]],
+    midfield:["Centrocampistas",["MCD","MC","MCO","MI","MD"]],
+    attack:["Atacantes",["EI","ED","DC","SD"]]
+  };
+  function sbcChecks(def,cards,score){
+    const checks=[];
+    const add=(label,value,target)=>checks.push({label,value,target,met:value>=target});
+    const counts=(key)=>{
+      const result=new Map();
+      for(const p of cards){const id=key(p);if(id)result.set(id,(result.get(id)||0)+1);}
+      return {distinct:result.size,same:Math.max(0,...result.values())};
+    };
+    for(const [key,distinct,same,name,shared] of [
+      [p=>p.catalogClub||p.club,"clubs","sameClub","Clubes distintos","Del mismo club"],
+      [p=>nationKey(p.nationality||p.country||p.nation),"nations","sameNation","Nacionalidades distintas","De la misma nacionalidad"],
+      [league,"leagues","sameLeague","Ligas distintas","De la misma liga"]
+    ]){
+      if(!def[distinct]&&!def[same])continue;
+      const actual=counts(key);
+      if(def[distinct])add(name,actual.distinct,def[distinct]);
+      if(def[same])add(shared,actual.same,def[same]);
+    }
+    if(def.score)add("Puntos de artículo",score,def.score);
+    if(def.average)add("GRL media",cards.reduce((sum,p)=>sum+p.overall,0)/Math.max(1,cards.length),def.average);
+    if(def.high)add("Cartas de "+def.high.rating+" GRL o más",cards.filter(p=>p.overall>=def.high.rating).length,def.high.count);
+    if(def.young)add("Jugadores de hasta 23 años",cards.filter(p=>Number.isInteger(p.age)&&p.age>0&&p.age<=23).length,def.young);
+    if(def.unique)add("Futbolistas distintos",new Set(cards.map(p=>p.originalId||p.id)).size,def.count);
+    for(const [role,target] of Object.entries(def.roles||{})){
+      const [label,positions]=sbcRoles[role];
+      add(label,cards.filter(p=>positions.includes(p.pos)).length,target);
+    }
+    if(def.chemistry){
+      const owned=cards.map(p=>({...p,id:p.uid})),formation="4-3-3";
+      const total=chemistry({owned,formation,xi:Squad.choose(owned,formation)}).total;
+      add("Química del once 4-3-3",total,def.chemistry);
+    }
+    return checks;
+  }
   function sbcPreview(u,type,ids){
     const def=challenges[type];if(!def)return {error:"DCP no disponible."};
     if(sbcCompleted(u,type))return {error:"Ya completaste este DCP.",completed:true};
     if(!Array.isArray(ids))return {error:"Selecciona las cartas de la entrega."};
-    const available=sbcPool(u,type),cards=ids.map(id=>available.find(p=>p.uid===id));
+    const available=new Map(sbcPool(u,type).map(p=>[p.uid,p])),cards=ids.map(id=>available.get(id));
     if(new Set(ids).size!==ids.length||cards.some(p=>!p))return {error:"Alguna carta no está disponible o es titular."};
     const score=cards.reduce((n,p)=>n+itemScore(p),0);
-    const leagues=def.leagues?new Set(cards.map(league).filter(id=>id&&id!=='reference')).size:0;
-    const nations=def.nations?new Set(cards.map(p=>nationKey(p.nationality||p.country||p.nation)).filter(Boolean)).size:0;
-    const met=score>=def.score&&leagues>=(def.leagues??0)&&nations>=(def.nations??0);
-    return {ok:cards.length===def.count&&met,cards,score,needed:def.score,count:def.count,reward:def.reward};
+    const checks=sbcChecks(def,cards,score);
+    return {ok:cards.length===def.count&&checks.every(rule=>rule.met),cards,score,checks,needed:def.score,count:def.count,reward:def.reward};
   }
   function submitSBC(u,type,ids,pool,rng=Math.random){
     const preview=sbcPreview(u,type,ids);if(!preview.ok)return {error:preview.error||"Completa los requisitos antes de entregar las cartas."};
     // Stage every change, including the reward, before committing a single item.
     const staged=JSON.parse(JSON.stringify(u)),keys=new Set(ids);staged.owned=staged.owned.filter(p=>!keys.has(p.id));staged.duplicates=staged.duplicates.filter(p=>!keys.has(p.uid));
-    if(staged.owned.length<11||staged.xi.some(id=>!staged.owned.some(p=>p.id===id)))return {error:"No puedes entregar el once titular."};
+    if(staged.owned.length<11||staged.xi.some(id=>id!==null&&!staged.owned.some(p=>p.id===id)))return {error:"Conserva al menos once cartas en tu club y protege el once titular."};
     let reward;
     if(sbcRewards[type]){
       const card=sbcRewardCard(type,pool);staged.lastPack=addCards(staged,[card]);
-      staged.sbcCompleted=Array.isArray(staged.sbcCompleted)?staged.sbcCompleted:[];staged.sbcCompleted.push(type);
       reward={cards:staged.lastPack};
     }else reward=draw(staged,pool,preview.reward,rng,true);
-    if(reward.error)return reward;staged.sbcs++;Object.assign(u,staged);return {ok:true,cards:reward.cards,kind:sbcRewards[type]?"player":"pack"};
+    if(reward.error)return reward;
+    if(staged.owned.length>8000||staged.duplicates.length>8000)return {error:"No hay espacio para guardar la recompensa."};
+    if(challenges[type].once)staged.sbcCompleted=[...(staged.sbcCompleted||[]),type];
+    staged.sbcs++;
+    Object.assign(u,staged);
+    return {ok:true,cards:reward.cards,kind:sbcRewards[type]?"player":"pack"};
   }
   function objectives(u){return [{id:"first",name:"El viaje empieza",current:u.played,target:1,coins:1500},{id:"store",name:"Tu primer sobre",current:u.packsOpened,target:1,coins:750},{id:"market",name:"Un nuevo fichaje",current:u.purchases,target:1,coins:1000},{id:"chem",name:"Conexiones",current:chemistry(u).total,target:18,coins:1500},{id:"wins",name:"Mentalidad ganadora",current:u.wins,target:3,coins:2500},{id:"sbc",name:"Ingeniero de plantilla",current:u.sbcs,target:1,coins:1500}].map(o=>({...o,complete:o.current>=o.target,claimed:u.objectives.includes(o.id)}));}
   function claim(u,id){const o=objectives(u).find(o=>o.id===id);if(!o||!o.complete||o.claimed)return {error:"Objetivo incompleto o ya cobrado."};u.objectives.push(id);u.coins+=o.coins;return {ok:true,coins:o.coins};}
@@ -470,5 +547,5 @@
     return coins;
   }
   function claimBattles(u){if(u.battlesClaimed.includes(u.battleCycle)||u.battlePoints<1000)return {error:"Consigue al menos 1.000 puntos en esta serie."};const reward=u.battlePoints>=5000?4000:u.battlePoints>=2500?2500:1000;u.battlesClaimed.push(u.battleCycle);u.coins+=reward;u.battleCycle++;u.battlePoints=0;return {ok:true,coins:reward};}
-  return {champions,championsCards,isChampions,hasUnlimited,hasAdminUnlimited,setTimedCoins,setUnlimited,canAfford,create,chemistry,rating,league,packs,magia,magiaCards,claimMagiaGift,activeEvents,challenges,sbcRewards,sbcRewardCard,barcelona,barcelonaCards,sigma,eventCards,argentina,argentinaCards,flashback,flashbackCards,muralla,murallaCards,claimBarcelonaGift,claimMurallaGift,claimFlashbackGift,claimSigmaGift,draw,setPlayer,setFormation,auto,bench,price,marketPrice,evolutionCost,evolve,buy,quickSell,itemScore,ecuadorSbc,ecuadorSbcCard,sbcCompleted,sbcPool,sbcPreview,submitSBC,objectives,claim,reward,claimBattles};
+  return {champions,championsCards,isChampions,hasUnlimited,hasAdminUnlimited,setTimedCoins,setUnlimited,canAfford,create,chemistry,rating,league,packs,magia,magiaCards,claimMagiaGift,activeEvents,challenges,sbcRewards,sbcRewardCard,barcelona,barcelonaCards,sigma,eventCards,argentina,argentinaCards,flashback,flashbackCards,muralla,murallaCards,claimBarcelonaGift,claimMurallaGift,claimFlashbackGift,claimSigmaGift,draw,setPlayer,setFormation,auto,bench,price,marketPrice,evolutionCost,evolve,buy,promotionCard,editionPurchased,buyEdition,quickSell,itemScore,ecuadorSbc,ecuadorSbcCard,sbcCompleted,sbcPool,sbcPreview,submitSBC,objectives,claim,reward,claimBattles};
 });
