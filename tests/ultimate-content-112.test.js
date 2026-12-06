@@ -107,12 +107,13 @@ test("all 45 cards in the 15 collections charge their own exact price, preserve 
   assert.equal(Content.promotions.length,15);
   assert.ok(Content.promotions.every(edition=>edition.items.length===3));
   assert.equal(new Set(offers.map(p=>p.playerId)).size,45);
-  assert.equal(Math.min(...offers.map(p=>p.price)),15_000_000);
-  assert.equal(Math.max(...offers.map(p=>p.price)),85_000_000);
+  assert.equal(Math.min(...offers.map(p=>p.price)),30_000_000);
+  assert.equal(Math.max(...offers.map(p=>p.price)),170_000_000);
   assert.ok(offers.every(p=>p.overall>=88&&p.overall<=97));
-  const one=offers.find(p=>p.price===15_000_000);
+  const one=offers.find(p=>p.price===30_000_000);
+  u.coins=15_000_000;
   assert.ok(U.buyEdition(u,one.id).error);
-  assert.deepEqual(u,before);
+  assert.deepEqual(u,{...before,coins:15_000_000});
   u.coins=offers.reduce((total,p)=>total+p.price,0);
   u.played=21;
   for(const offer of offers){
@@ -139,7 +140,7 @@ test("all 45 cards in the 15 collections charge their own exact price, preserve 
   assert.deepEqual(reloaded,saved);
 });
 
-test("the UT menu opens the collections and DCP and only applies actions once local saving succeeds",()=>{
+test("all collections and DCP render together, with working purchases and rewards",()=>{
   const u=club(),id="dcp112-primer-toque",offer=Content.promotions[0].items[0];
   const copies=squadFor(id,Content.challenges[id]),storage=store();
   u.owned.push(...copies);u.coins=offer.price;
@@ -157,10 +158,12 @@ test("the UT menu opens the collections and DCP and only applies actions once lo
   const click=dataset=>app.UI.handleClick({dataset});
   click({utTab:"promotions"});
   assert.match(rendered,/Órbita Cero/);
-  assert.equal((rendered.match(/<option /g)||[]).length,15);
+  assert.match(rendered,/Horizonte Cuántico/);
+  assert.equal((rendered.match(/class="ut-edition-display"/g)||[]).length,15);
+  assert.equal((rendered.match(/class="ut-edition-offer"/g)||[]).length,45);
   click({ut:"edition-review",player:offer.id});
   assert.match(modal.title,/CONFIRMAR FICHAJE/);
-  assert.match(modal.body,/82.000.000 monedas/);
+  assert.match(modal.body,/164\.000\.000 monedas/);
   const set=storage.setItem;
   storage.setItem=()=>{throw Error("storage quota");};
   click({ut:"edition-confirm",player:offer.id});
@@ -170,6 +173,11 @@ test("the UT menu opens the collections and DCP and only applies actions once lo
   click({ut:"edition-confirm",player:offer.id});
   assert.equal(Save.load(storage).snapshot.club.coins,0);
   assert.match(rendered,/Comprada/);
+  click({utTab:"sbc"});
+  assert.match(rendered,/Primer toque/);
+  assert.match(rendered,/Constelación final/);
+  assert.equal((rendered.match(/data-ut-sbc="/g)||[]).length,60);
+  assert.doesNotMatch(rendered,/id="ut-dcp-builder"/);
   click({utSbc:id});
   assert.match(rendered,/Primer toque/);
   assert.match(rendered,/GRL media/);
@@ -182,10 +190,24 @@ test("the UT menu opens the collections and DCP and only applies actions once lo
   assert.match(rendered,/DCP COMPLETADO/);
 });
 
+test("a squad meeting the old rating cannot complete a new DCP at its higher rating",()=>{
+  const u=club(),id="dcp112-primer-toque",def=Content.challenges[id];
+  const cards=squadFor(id,def).map(card=>({...card,overall:69}));
+  const ids=cards.map(card=>card.id);
+  u.owned.push(...cards);
+  const original=structuredClone(u);
+  assert.equal(def.average,71);
+  assert.equal(U.sbcPreview(u,id,ids).ok,false);
+  assert.ok(U.submitSBC(u,id,ids,packPool).error);
+  assert.deepEqual(u,original);
+  u.sbcCompleted=[id];
+  assert.equal(U.sbcCompleted(roundTrip(u).club,id),true);
+});
+
 test("each public entry loads the 11.2 content before Ultimate Team and includes its stylesheet",()=>{
   for(const page of ["index.html","mobile.html","play.html"]){
     const markup=readFileSync(require.resolve("../"+page),"utf8");
-    assert.match(markup,/ultimate-content-112\.css/);
+    assert.match(markup,/ultimate-content-112\.css\?v=11\.2-catalogo/);
     assert.ok(markup.indexOf("ultimate-content-112.js")<markup.indexOf("ultimate-team-99-cleanstart.js?v=11.2"));
     assert.ok(markup.indexOf("ultimate-team-99-cleanstart.js?v=11.2")<markup.indexOf("ultimate-ui-99-starter80.js?v=11.2"));
   }
