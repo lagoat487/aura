@@ -1,7 +1,7 @@
 import * as THREE from './vendor/three.module.min.js';
-import { FootballSimulation, FIELD, canEnterSlot } from './football.js?v=27-revolution11-seguimiento';
+import { FootballSimulation, FIELD, canEnterSlot } from './football.js?v=11.5';
 import { VisionFrame } from './vision-adapter.js?v=27-revolution11';
-import {keyLayout} from './career.js?v=27-11';
+import {keyLayout} from './career.js?v=11.5';
 
 const $=q=>document.querySelector(q),clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const escapeText=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -14,11 +14,16 @@ export class SoccerMatch {
     const roster=state.lineup.map(id=>byId.get(id));
     this.bench=(state.bench??[]).map(id=>byId.get(id)).filter(Boolean);
     this.commentary=globalThis.AuraMatchCommentary?.create([state.clubName,opponent.name]);
-    this.sim=new FootballSimulation({roster,formation:state.formation,opponentRating:opponent.rating,duration:state.settings.duration,difficulty:state.settings.difficulty,seed:state.seed+state.played*103,onEvent:e=>this.event(e),scenario,weather:state.settings.weather,custom:state.custom});
+    this.sim=new FootballSimulation({roster,formation:state.formation,opponentRoster:opponent.lineup,opponentRating:opponent.rating,duration:state.settings.duration,difficulty:state.settings.difficulty,seed:state.seed+state.played*103,onEvent:e=>this.event(e),scenario,weather:state.settings.weather,custom:state.custom});
   }
   start(){
     $('#home-short').textContent=this.home?'DREAM':this.opponent.name.split(' ').filter(x=>x.length>2)[0]?.slice(0,7).toUpperCase()||'RIVAL';
     $('#away-short').textContent=this.home?this.opponent.name.split(' ').filter(x=>x.length>2)[0]?.slice(0,7).toUpperCase()||'RIVAL':'DREAM';
+    if(this.opponent.badge){
+      const logo=document.createElement('img');
+      logo.src=this.opponent.badge;logo.alt='';logo.className='dream-score-crest';
+      $(this.home?'#away-short':'#home-short').prepend(logo);
+    }
     const [ours,theirs]=this.sim.score;
     $('#match-score').innerHTML=this.home?ours+' <i>:</i> '+theirs:theirs+' <i>:</i> '+ours;
     $('#match-clock').textContent=String(Math.floor(this.sim.virtualMinute)).padStart(2,'0')+':00';$('#match-overlay').hidden=true;

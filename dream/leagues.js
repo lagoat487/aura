@@ -1,3 +1,5 @@
+import {CLUB_TIERS, CLUB_ROSTER_SNAPSHOT} from './league-catalogue.js?v=11.5';
+
 export const DIVISIONS = [
   'División Élite', 'División Legendaria', 'División Diamante', 'División Platino',
   'División Oro', 'División Plata', 'División Bronce', 'División Academia',
@@ -6,6 +8,7 @@ export const LEAGUE_SIZE = 25;
 export const MOVEMENT_PLACES = 5;
 export const MATCHES_PER_SEASON = (LEAGUE_SIZE - 1) * 2;
 export const DREAM = 'dream';
+export { CLUB_ROSTER_SNAPSHOT };
 
 const legacyNames = [
   'Atlético del Puerto', 'Unión Capital', 'Sporting del Sur', 'Real Costa',
@@ -25,6 +28,46 @@ const clubNames = new Map([
   ...extraIds.map((id, index) => [id, styles[index % styles.length] + ' ' + regions[Math.floor(index / styles.length)]]),
 ]);
 
+const realClubs = new Map(CLUB_TIERS.flatMap((clubs,index)=>clubs.map(([id,name,league,badge,rating,players])=>[
+  id,{id,name,league,badge:'./assets/crests/'+badge,rating,players,origin:index+1},
+])));
+
+export function clubProfile(id) {
+  return realClubs.get(id)??null;
+}
+
+export function seedClubMap(divisions) {
+  return Object.fromEntries(divisions.flatMap((ids,index)=>ids.filter(id=>id!==DREAM).map((id,seat)=>[id,CLUB_TIERS[index][seat][0]])));
+}
+
+export function validClubMap(mapping,divisions) {
+  if(!mapping||typeof mapping!=='object'||Array.isArray(mapping))return false;
+  const ids=divisions.flat().filter(id=>id!==DREAM);
+  const profiles=ids.map(id=>mapping[id]);
+  return Object.keys(mapping).length===ids.length&&new Set(profiles).size===ids.length&&profiles.every(id=>realClubs.has(id));
+}
+
+export function opponentPlayers(clubId,byId) {
+  const profile=clubProfile(clubId);
+  if(!profile)return [];
+  return profile.players.map(([id,overall])=>{
+    const player=byId.get(id);
+    return player?{...player,overall,club:profile.name}:null;
+  });
+}
+
+export function identifyTeam(team,clubId) {
+  const profile=clubProfile(clubId);
+  if(profile)Object.assign(team,{clubId,name:profile.name,rating:profile.rating});
+  return team;
+}
+
+export function leagueStrength(team,division) {
+  const initial=division===DIVISIONS.length&&clubProfile(team.clubId)?.origin===division?-4:0;
+  const form=team.played?Math.max(-1.5,Math.min(1.5,(team.pts/team.played-1.3)*team.played/(team.played+6))):0;
+  return team.rating+initial+form;
+}
+
 export function initialDivisions(division) {
   const pool = extraIds.slice();
   return DIVISIONS.map((_, index) => index === division - 1
@@ -40,15 +83,15 @@ export function validDivisions(divisions, division) {
     ids.every(id => id === DREAM || clubNames.has(id));
 }
 
-export function makeTeams(ids, division, clubName) {
+export function makeTeams(ids, division, clubName, mapping) {
   return ids.map(id => {
     const legacy = legacyIds.indexOf(id);
     const offset = legacy === -1 ? Number(id.slice(5)) % 7 - 3 : legacy % 5 - 2;
-    return {
+    return identifyTeam({
       id, name:id === DREAM ? clubName : clubNames.get(id),
       rating:id === DREAM ? 0 : 95 - division * 4 + offset,
       played:0, w:0, d:0, l:0, gf:0, ga:0, pts:0,
-    };
+    },mapping?.[id]);
   });
 }
 
@@ -99,13 +142,14 @@ export function ordered(teams) {
 export function updateDivisions(s, simulate, seeded) {
   const rankings = s.leagueSystem.map((ids,index) => {
     if(index === s.division-1)return ordered(s.league.teams);
-    const teams = makeTeams(ids,index+1,s.clubName);
+    const division=index+1;
+    const teams = makeTeams(ids,division,s.clubName,s.leagueClubMap);
     const byId = new Map(teams.map(team => [team.id,team]));
     const random = seeded(s.seed+s.season*39241+index*571);
     for(const games of calendar(ids)){
       for(const [h,a] of games){
         const home=byId.get(h),away=byId.get(a);
-        applyScore(home,away,...simulate(home.rating,away.rating,random));
+        applyScore(home,away,...simulate(leagueStrength(home,division),leagueStrength(away,division),random));
       }
     }
     return ordered(teams);

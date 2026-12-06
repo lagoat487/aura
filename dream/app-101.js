@@ -1,9 +1,9 @@
-import * as C from './career.js?v=11.2';
-import * as Club from './club-progress-27.js?v=11.2';
-import { clubViews } from './club-views-27.js?v=11.2';
-import * as Revolution from './club-revolution-11.js';
-import * as Contests from './contest-11.js';
-import * as Experience from './experience.js';
+import * as C from './career.js?v=11.5';
+import * as Club from './club-progress-27.js?v=11.5';
+import { clubViews } from './club-views-27.js?v=11.5';
+import * as Revolution from './club-revolution-11.js?v=11.5';
+import * as Contests from './contest-11.js?v=11.5';
+import * as Experience from './experience.js?v=11.5';
 import { attachLive } from './online.js';
 import * as SetPieces from './set-pieces-11.js';
 
@@ -21,16 +21,16 @@ let players=[],byId=new Map(),countryCodes={},portraits=new Set(),s,page='home',
 let marketView='offers',loadingMatch=false,pauseAfterLoading=false,savedRaw=null,saveConflict=false;
 let showReserves=false,taskPeriod='daily',trainingPlayer='',recruitPosition='';
 let matchPlan={kind:'league',key:''};
-let fixtureFilter='upcoming';
+let fixtureFilter='upcoming',divisionView=null;
 let filters={query:'',pos:'',country:'',rating:'',sort:'overall',page:1};
 const nav=[
   ['home','Inicio','home'], ['league','Carrera','trophy'], ['team','Plantilla','team'],
   ['market','Fichajes','market'], ['rivals','Rivales','chart'], ['challenges','Desafíos','target'],
   ['stadium','Mi club','stadium'], ['online','Dream Live','globe'],
 ];
-const extraPages=['catalogue','cups','scenarios','rewards','history','training','office','squad-report','contests','trophies','campus'];
-const pageParent={catalogue:'market',cups:'league',scenarios:'league',rewards:'challenges',history:'league',training:'stadium',office:'stadium','squad-report':'team',contests:'league',trophies:'stadium',campus:'stadium'};
-const competitionPages=[['league','Liga'],['cups','Copas'],['contests','Draft y retos'],['scenarios','Escenarios'],['history','Resultados']];
+const extraPages=['catalogue','divisions','cups','scenarios','rewards','history','training','office','squad-report','contests','trophies','campus'];
+const pageParent={catalogue:'market',divisions:'league',cups:'league',scenarios:'league',rewards:'challenges',history:'league',training:'stadium',office:'stadium','squad-report':'team',contests:'league',trophies:'stadium',campus:'stadium'};
+const competitionPages=[['league','Liga'],['divisions','Divisiones'],['cups','Copas'],['contests','Draft y retos'],['scenarios','Escenarios'],['history','Resultados']];
 $('#navigation').innerHTML=nav.map(([id,label,i])=>`<button class="nav-item ${id==='home'?'active':''}" data-nav="${id}" aria-label="${label}">${icon(i)}<span>${label}</span></button>`).join('');
 $('#settings').innerHTML=icon('settings');
 $('#settings').onclick=showSettings;$('#data-info').onclick=showData;
@@ -137,7 +137,7 @@ const views=clubViews({
   state:()=>s, player:getPlayer, esc, fmt, icon, heading, btn, card, portrait,
   slot:()=>selectedSlot, reserves:()=>showReserves, marketView:()=>marketView,
   position:()=>recruitPosition, trainingPlayer:()=>trainingPlayer, period:()=>taskPeriod,
-  fixtureFilter:()=>fixtureFilter, draftOffers:()=>Contests.offers(s,players),
+  fixtureFilter:()=>fixtureFilter, divisionView:()=>divisionView??s.division, draftOffers:()=>Contests.offers(s,players),
   marketExtras:()=>Experience.marketOffers(s,players),
 });
 function render(){
@@ -204,6 +204,16 @@ function showPlayer(id,captain=false){
 }
 function showCaptain(){if(s.captainPicked)return;modal('ELIGE A TU CAPITÁN',`<p class="modal-text" style="margin-bottom:20px">Tu primera estrella es gratis. Elige a uno para reforzar tu once.</p><div class="captain-options">${['277643','158023','256079'].map(id=>byId.get(id)).filter(Boolean).map(p=>card(p,{captain:true})).join('')}</div><div class="modal-footer">Puedes elegir una sola vez. Los otros jugadores seguirán disponibles en el catálogo.</div>`);}
 function pickCaptain(id){try{C.pickCaptain(s,byId.get(id),byId);persist();$('#modal').close();render();toast(`¡${byId.get(id).name} es tu nuevo capitán!`);}catch(e){toast(e.message,true);}}
+function showRivalRoster(clubId){
+  const profile=C.clubProfile(clubId);
+  if(!profile)return;
+  const roster=C.opponentPlayers(clubId,byId);
+  const row=(p,role)=>p?`<li><span>${esc(C.POSITION_ES[role]??role)}</span><strong>${esc(p.name)}</strong><b>${p.overall} GRL</b></li>`:'';
+  modal(profile.name,`<div class="dream-rival-summary"><img src="${esc(profile.badge)}" alt=""><div><strong>${profile.rating} GRL</strong>
+    <p>${esc(profile.league)} · Plantilla de septiembre de 2026</p></div></div>
+    <h3>Once titular</h3><ol class="dream-rival-squad">${roster.slice(0,11).map((p,i)=>row(p,C.FORMATIONS['4-3-3'][i])).join('')}</ol>
+    <h3>Banquillo</h3><ul class="dream-rival-squad">${roster.slice(11).map(p=>row(p,p?C.positions(p)[0]:null)).join('')}</ul>`);
+}
 function fixtureFor(plan){
   if(plan.kind!=='league')return Club.matchFixture(s,plan.kind,plan.key);
   const upcoming=C.fixture(s);
@@ -231,13 +241,14 @@ function showPreMatch(kind='league',key=''){
   if(!f){go(kind==='league'?'league':'cups');return;}
   const scenario=kind==='scenario',canSimulate=!['scenario','friendly','draft','survival','custom'].includes(kind);
   const squad=matchSquad(matchPlan);
+  const rival=C.clubProfile(f.opponent.clubId);
   const pending=kind==='league'?s.pending:s.clubProgress.pending?.kind===kind&&s.clubProgress.pending?.key===key;
   modal('Preparar partido',`<p class="section-meta">${esc(f.name)} · ${esc(f.stage??(scenario?'Minuto '+f.minute:'Amistoso'))}</p>
     <div class="prematch-versus"><div><strong>${esc(squad.name)}</strong><small>${C.lineupRating(squad,{get:squad.player})} GRL · ${squad.formation}</small></div>
-    <span>${scenario?f.score.join('–'):'VS'}</span><div><strong>${esc(f.opponent.name)}</strong><small>${f.opponent.rating} GRL</small></div></div>
+    <span>${scenario?f.score.join('–'):'VS'}</span><div>${rival?`<img class="dream-match-crest" src="${esc(rival.badge)}" alt="">`:''}<strong>${esc(f.opponent.name)}</strong><small>${f.opponent.rating} GRL</small></div></div>
     <p class="modal-text">${scenario?esc(f.brief):'Dificultad '+difficultyLabel()+' · '+s.settings.duration/60+' minutos reales'}</p>
     ${f.source?'<p class="hint">Plantillas actuales. <a href="'+esc(f.source)+'" target="_blank" rel="noopener">Ficha histórica de FIFA</a></p>':''}
-    <div class="inline-actions">${btn(icon('play')+' '+(pending?'Retomar en 3D':'Jugar en 3D'),'play',true)}${canSimulate?btn('Simular partido','simulate'):''}</div>`);
+    <div class="inline-actions">${btn(icon('play')+' '+(pending?'Retomar en 3D':'Jugar en 3D'),'play',true)}${canSimulate?btn('Simular partido','simulate'):''}${rival?btn('Ver plantilla rival','rival-roster',false,'data-id="'+esc(rival.id)+'"'):''}</div>`);
 }
 const difficultyLabel=()=>({easy:'Fácil',normal:'Normal',hard:'Difícil',adaptive:'Adaptable'}[s.settings.difficulty]);
 const activePanel=page=>pageParent[page]||page;
@@ -249,7 +260,7 @@ function recordMatch(result,plan){
   let record;
   if(plan.kind==='league'){
     record=C.finishMatch(s,result,players,byId);
-    Club.recordActivity(s,record);
+    Club.recordActivity(s,record,true);
     Revolution.matchday(s,record);
     if(Revolution.tickLoans(s,byId).length)Club.restoreClub(s);
   }else record=Club.finishExtra(s,result,players);
@@ -267,12 +278,14 @@ async function play3D(){
     const {name,lineup,bench,formation,player}=matchSquad(plan);
     const pending=beginFixture(plan);
     persist();
-    const {SoccerMatch}=await import('./match-101.js?v=27-revolution111');
+    const {SoccerMatch}=await import('./match-101.js?v=11.5');
     const roster=new Map([...lineup,...bench].map(id=>[id,player(id)]));
     const matchState={...s,pending,lineup,bench,formation,clubName:name,
       matchColors:Revolution.kit(s,Club.KITS[s.clubProgress.kit].colors),experience:s.revolution.experience,
       settings:{...s.settings,duration:f.custom?.duration??s.settings.duration},custom:f.custom};
-    const active=new SoccerMatch({state:matchState,byId:roster,opponent:f.opponent,home:f.home,
+    const rival=C.clubProfile(f.opponent.clubId);
+    const opponent=rival?{...f.opponent,badge:rival.badge,lineup:C.opponentPlayers(rival.id,byId).slice(0,11)}:f.opponent;
+    const active=new SoccerMatch({state:matchState,byId:roster,opponent,home:f.home,
       scenario:plan.kind==='scenario'?f:f.scenario,onFinish:result=>recordMatch(result,plan),
       onExit:()=>{match?.destroy();match=null;$('#match-screen').hidden=true;document.body.style.overflow='';render();}});
     match=active;$('#match-screen').hidden=false;document.body.style.overflow='hidden';
@@ -292,10 +305,12 @@ function simulate(){
   const squad=matchSquad(plan);
   const pending=beginFixture(plan);
   const avgCondition=squad.lineup.reduce((total,id)=>total+squad.player(id).condition,0)/11;
-  const ours=C.lineupRating(squad,{get:squad.player})-(100-avgCondition)*.075;
-  const opponent=f.opponent.rating;
+  const league=plan.kind==='league';
+  const ours=C.lineupRating(squad,{get:squad.player})-(100-avgCondition)*(league ? .032 : .075);
+  const opponent=league?C.leagueStrength(f.opponent,s.division):f.opponent.rating;
   const random=C.seeded(s.seed+s.played*109+s.clubProgress.sequence*9221+93);
-  const [homeGoals,awayGoals]=C.simulateScore(f.home?ours:opponent,f.home?opponent:ours,random);
+  const score=league?C.simulateLeagueScore:C.simulateScore;
+  const [homeGoals,awayGoals]=score(f.home?ours:opponent,f.home?opponent:ours,random);
   const candidates=squad.lineup.filter(id=>C.positions(squad.player(id)).some(pos=>['ST','CF','LW','RW','CAM'].includes(pos)));
   const shooters=candidates.length?candidates:squad.lineup.slice(-4);
   const scorers=Array.from({length:f.home?homeGoals:awayGoals},()=>shooters[Math.floor(random()*shooters.length)]);
@@ -351,7 +366,7 @@ function macProfile(){
   form.elements.namedItem('macProfile').checked=true;
   toast('Perfil Mac seleccionado. Guarda los ajustes para aplicarlo.');
 }
-function showData(){modal('JUGADORES Y FUENTES',`<div class="modal-text"><p><strong>${fmt(players.length)} jugadores reales</strong> incluidos en la base FC 26 de referencia, con clubes, países, posiciones y atributos. No es una lista de todos los futbolistas del mundo.</p><p><strong>Fecha de los datos:</strong> 21 de septiembre de 2025. Clubes, edades y medias corresponden a esa fecha; no es una base en directo ni la base oficial de DLS 2026.</p><p>Base preparada por <a href="https://github.com/thompgt/fc26-player-analysis" target="_blank" rel="noopener">thompgt / fc26-player-analysis</a>, a partir de <a href="https://www.kaggle.com/datasets/rovnez/fc-26-fifa-26-player-data" target="_blank" rel="noopener">rovnez · FC 26 Player Data</a> (CC BY, según la fuente). Se normalizaron los campos y se adaptaron los precios a AURA.</p><p>Retratos: servidor público de imágenes de EA; algunas cartas muestran una silueta cuando no hay fotografía. Motor 3D: <a href="https://threejs.org" target="_blank" rel="noopener">Three.js</a>, licencia MIT.</p><p>AURA DREAM 27 es un juego original inspirado en juegos de carrera futbolística. Divisiones y rivales de esta carrera son ficticios. Comparte el estadio, modelos animados y tratamiento de imagen de AURA 10.0. Las caras son aproximaciones 3D con retratos fotográficos cuando están disponibles; no son escaneos. Proyecto no afiliado a First Touch Games, Dream League Soccer ni EA.</p></div>`);}
+function showData(){modal('JUGADORES Y FUENTES',`<div class="modal-text"><p><strong>${fmt(players.length)} jugadores reales</strong> incluidos en la base FC 26 de referencia, con clubes, países, posiciones y atributos. No es una lista de todos los futbolistas del mundo.</p><p><strong>Fecha de los datos:</strong> 21 de septiembre de 2025. Clubes, edades y medias corresponden a esa fecha; no es una base en directo ni la base oficial de DLS 2026.</p><p>Base preparada por <a href="https://github.com/thompgt/fc26-player-analysis" target="_blank" rel="noopener">thompgt / fc26-player-analysis</a>, a partir de <a href="https://www.kaggle.com/datasets/rovnez/fc-26-fifa-26-player-data" target="_blank" rel="noopener">rovnez · FC 26 Player Data</a> (CC BY, según la fuente). Se normalizaron los campos y se adaptaron los precios a AURA.</p><p>Retratos: servidor público de imágenes de EA; algunas cartas muestran una silueta cuando no hay fotografía. Motor 3D: <a href="https://threejs.org" target="_blank" rel="noopener">Three.js</a>, licencia MIT.</p><p>AURA DREAM 27 es un juego original inspirado en juegos de carrera futbolística. DREAM organiza clubes reales en sus propias divisiones. Las plantillas rivales usan el catálogo de septiembre de 2026 y los escudos locales de AURA. Las caras son aproximaciones 3D con retratos fotográficos cuando están disponibles; no son escaneos. Proyecto no afiliado a First Touch Games, Dream League Soccer ni EA.</p></div>`);}
 function decodeCareer(value){
   const validPlayers=new Map(players.map(player=>[player.id,player]));
   for(const player of Revolution.youthFromSave(value?.revolution?.youth))validPlayers.set(player.id,player);
@@ -584,6 +599,10 @@ document.addEventListener('change',event=>{
     catch(error){toast(error.message,true);}
   }
   if(target.id==='recruit-position')recruitPosition=target.value;
+  if(target.id==='dream-division-clubs'){
+    divisionView=Number(target.value);render();
+    $('#dream-division-clubs')?.focus({preventScroll:true});
+  }
   if(target.id==='training-player'){trainingPlayer=target.value;render();}
   if(target.id==='dream-nation'&&Object.hasOwn(Contests.NATIONS,target.value)&&!Club.cupStatus(s,'world-cup').rounds.length&&s.clubProgress.pending?.key!=='world-cup'){
     if(Contests.nationalLineup(players,target.value).length!==11){toast('La base no tiene suficientes jugadores para esa selección.',true);return;}
@@ -607,11 +626,11 @@ function changeClub(upgrade, message){
   if(message)toast(message);
 }
 const readActions=new Set(['settings','close-modal','reload','export-save','data-info','pre-match','extra-pre',
-  'bench','reserves','task-period','market-offers','market-watchlist','prev-page','next-page','clear-filters','mac-profile','fixture-filter']);
+  'bench','reserves','task-period','market-offers','market-watchlist','prev-page','next-page','clear-filters','mac-profile','fixture-filter','rival-roster']);
 const actions={
   'close-modal':()=>$('#modal').close(), settings:showSettings, reload:()=>location.reload(),
   play:()=>play3D(), 'pre-match':()=>showPreMatch(), 'extra-pre':(id,kind)=>showPreMatch(kind,id),
-  simulate, captain:showCaptain,
+  simulate, captain:showCaptain, 'rival-roster':showRivalRoster,
   'fixture-filter':id=>{
     if(!['upcoming','played','all'].includes(id))return;
     fixtureFilter=id;render();
@@ -702,7 +721,7 @@ const actions={
     Revolution.loan(s,player);Club.keepLockedOffer(s);persist();$('#modal').close();render();toast(player.name+' llega cedido por cuatro jornadas.');
   },
   'scout-player':id=>{
-    C.scout(s,byId.get(id));persist();$('#modal').close();marketView='offers';go('market');toast('Oferta recibida por '+getPlayer(id).name+'.');
+    C.scout(s,byId.get(id));Club.recordScouting(s);persist();$('#modal').close();marketView='offers';go('market');toast('Oferta recibida por '+getPlayer(id).name+'.');
   },
   'release-player':id=>{
     const player=getPlayer(id);
@@ -740,10 +759,7 @@ const actions={
   'claim-alliance':()=>changeClub(()=>Club.claimAlliance(s),'Premio de la alianza cobrado.'),
   'set-alliance':id=>{if(Object.hasOwn(Club.ALLIANCES,id))changeClub(()=>{s.clubProgress.alliance=id;},'Alianza seleccionada.');},
   'set-kit':id=>{if(Object.hasOwn(Club.KITS,id))changeClub(()=>{s.clubProgress.kit=id;s.revolution.identity.customKit=false;},'Nueva equipación seleccionada.');},
-  upgrade:()=>changeClub(()=>{
-    if(s.stadium>=10||s.coins<s.stadium*2000)throw Error('La ampliación no está disponible.');
-    s.coins-=s.stadium*2000;s.stadium++;
-  },'Estadio ampliado.'),
+  upgrade:()=>changeClub(()=>C.upgradeStadium(s),'Estadio ampliado.'),
   'upgrade-facility':()=>changeClub(()=>{
     const p=s.clubProgress;
     if(p.facility>=5||s.coins<p.facility*1500)throw Error('La mejora no está disponible.');
@@ -814,7 +830,7 @@ async function boot(){
     persist();$('#catalogue-count').textContent=`${fmt(players.length)} jugadores en el catálogo`;render();
     syncProfile();
     // Exposes only read-only diagnostics for checking the shipped data and engine.
-    window.AuraDream=Object.freeze({version:'11.2',getSnapshot:()=>structuredClone(s),playerCount:players.length});
+    window.AuraDream=Object.freeze({version:'11.5',getSnapshot:()=>structuredClone(s),playerCount:players.length});
   }catch(err){$('#content').innerHTML=`<div class="loading"><h1>NO PUDIMOS CARGAR TU CARRERA</h1><p>Comprueba tu conexión y vuelve a intentarlo.</p><button class="btn primary" id="retry-load" style="margin-top:20px">VOLVER A INTENTAR</button></div>`;$('#retry-load').onclick=boot;console.error(err);}
 }
 const syncProfile=AuraProfiles.watch('dream',profileSnapshot,applyProfileCommands);

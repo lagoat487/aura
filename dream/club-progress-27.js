@@ -1,6 +1,6 @@
-import { customFixture } from './experience.js';
-import * as Career from './career.js?v=11.2';
-import * as Contests from './contest-11.js';
+import { customFixture } from './experience.js?v=11.5';
+import * as Career from './career.js?v=11.5';
+import * as Contests from './contest-11.js?v=11.5';
 
 export const KITS = {
   aurora: { name: 'Aurora', colors: ['#b4ed59', '#192e2a', '#f4f7e8'] },
@@ -47,7 +47,7 @@ export const REWARDS = [
   {xp:1050, coins:1450, tokens:4}, {xp:1500, coins:2000, tokens:5},
   {xp:2100, coins:2800, tokens:6}, {xp:3000, coins:4000, tokens:8},
 ];
-const METRICS = ['matches','wins','goals','signings','training','cups'];
+const METRICS = ['matches','wins','goals','signings','training','cups','leagueMatches','leagueWins','cleanSheets','awayWins','scouting'];
 export const TASKS = [
   {id:'daily-game', period:'daily', metric:'matches', target:1, name:'Primera jornada', coins:260, tokens:1},
   {id:'daily-goals', period:'daily', metric:'goals', target:3, name:'Tres goles', coins:420, tokens:1},
@@ -56,6 +56,21 @@ export const TASKS = [
   {id:'week-games', period:'weekly', metric:'matches', target:8, name:'Ocho partidos', coins:900, tokens:3},
   {id:'career-transfer', period:'career', metric:'signings', target:5, name:'Plantilla renovada', coins:1050, tokens:3},
   {id:'career-cup', period:'career', metric:'cups', target:1, name:'La primera copa', coins:1250, tokens:4},
+  {id:'daily-league-115', period:'daily', metric:'leagueMatches', target:2, name:'Doble jornada', detail:'Disputa dos partidos de liga.', coins:430, tokens:1},
+  {id:'daily-shutout-115', period:'daily', metric:'cleanSheets', target:1, name:'Portería a cero', detail:'Termina un partido de competición sin recibir goles.', coins:340, tokens:1},
+  {id:'daily-away-115', period:'daily', metric:'awayWins', target:1, name:'Victoria a domicilio', detail:'Gana un partido de liga fuera de casa.', coins:440, tokens:1},
+  {id:'daily-scout-115', period:'daily', metric:'scouting', target:1, name:'Radar de fichajes', detail:'Contacta a un futbolista o pide un informe al ojeador.', coins:180, tokens:1},
+  {id:'daily-wins-115', period:'daily', metric:'wins', target:2, name:'Día de victorias', detail:'Gana dos partidos de competición.', coins:440, tokens:1},
+  {id:'week-goals-115', period:'weekly', metric:'goals', target:14, name:'Semana goleadora', detail:'Marca 14 goles en competiciones.', coins:1150, tokens:3},
+  {id:'week-shutout-115', period:'weekly', metric:'cleanSheets', target:3, name:'Defensa de hierro', detail:'Deja la portería a cero en tres partidos.', coins:950, tokens:2},
+  {id:'week-away-115', period:'weekly', metric:'awayWins', target:3, name:'Gira victoriosa', detail:'Gana tres partidos de liga como visitante.', coins:1150, tokens:3},
+  {id:'week-train-115', period:'weekly', metric:'training', target:5, name:'Semana de entrenamiento', detail:'Completa cinco sesiones con tus entrenadores.', coins:1050, tokens:2},
+  {id:'week-sign-115', period:'weekly', metric:'signings', target:3, name:'Refuerzos de la semana', detail:'Ficha a tres jugadores para tu plantilla.', coins:850, tokens:2},
+  {id:'career-league-115', period:'career', metric:'leagueMatches', target:25, name:'Veinticinco jornadas', detail:'Disputa 25 partidos de liga con tu club.', coins:2200, tokens:4},
+  {id:'career-wins-115', period:'career', metric:'leagueWins', target:15, name:'Quince victorias', detail:'Gana 15 encuentros de liga.', coins:2600, tokens:5},
+  {id:'career-stadium-15', period:'career', metric:'stadium', target:15, name:'Un estadio de primera', detail:'Amplía tu estadio al nivel 15.', coins:3800, tokens:6},
+  {id:'career-stadium-25', period:'career', metric:'stadium', target:25, name:'Estadio al máximo', detail:'Amplía tu estadio al nivel 25.', coins:10000, tokens:10},
+  {id:'career-promotion-115', period:'career', metric:'promotions', target:2, name:'El club crece', detail:'Consigue dos ascensos de división.', coins:4000, tokens:6},
 ];
 const RIVALS = ['Marea Once','Distrito Atlético','Faro Athletic','Sierra Deportivo','Trueno FC'];
 const integer = (value, min, max, fallback = min) => Number.isInteger(value) && value >= min && value <= max ? value : fallback;
@@ -142,6 +157,16 @@ export function restoreClub(s) {
     progress.career.stats = stats(smallMap(previous.career.stats));
     progress.career.claimed = Array.isArray(previous.career.claimed) ? [...new Set(previous.career.claimed.filter(id => claimIds.includes(id)))] : [];
   }
+  const oldMatches=s.history.filter(record=>record.mode!=='abandoned');
+  const migrated={
+    leagueMatches:s.played-s.history.length+oldMatches.length,
+    leagueWins:oldMatches.filter(record=>record.ourGoals>record.theirGoals).length,
+    cleanSheets:oldMatches.filter(record=>record.theirGoals===0).length,
+    awayWins:oldMatches.filter(record=>record.home===false&&record.ourGoals>record.theirGoals).length,
+  };
+  for(const [metric,value] of Object.entries(migrated)){
+    if(!own(previous.career?.stats??{},metric))progress.career.stats[metric]=Math.max(0,value);
+  }
   const pending = previous.pending;
   if (pending && typeof pending.id === 'string' && pending.id === matchId(s,pending.kind,pending.key) && matchFixture(s,pending.kind,pending.key)) {
     progress.pending = {id:pending.id,kind:pending.kind,key:pending.key};
@@ -159,12 +184,14 @@ function bump(s, metric, by = 1) {
   for (const key of ['daily','weekly','career']) s.clubProgress[key].stats[metric] += by;
 }
 export function recordSigning(s) { bump(s,'signings'); }
+export function recordScouting(s) { bump(s,'scouting'); }
 
 export function getTasks(s, period) {
   refreshWindows(s);
   const state = s.clubProgress[period];
   return TASKS.filter(task => task.period === period).map(task => ({
-    ...task, value:state.stats[task.metric], claimed:state.claimed.includes(task.id),
+    ...task, value:task.metric==='stadium'?s.stadium:task.metric==='promotions'?s.revolution?.experience.promotion??0:state.stats[task.metric],
+    claimed:state.claimed.includes(task.id),
   }));
 }
 export function claimTask(s, id) {
@@ -283,6 +310,7 @@ export function recruit(s, pool, tier, kind, position = '') {
     s.coins -= option.scout;
     const keep = s.market.filter(id => id !== p.lockedOffer);
     s.market = [...(p.lockedOffer ? [p.lockedOffer] : []),...result.map(player => player.id),...keep].slice(0,8);
+    recordScouting(s);
   }
   return result;
 }
@@ -348,11 +376,17 @@ export function beginExtra(s, kind, key) {
   s.clubProgress.pending = pending;
   return pending;
 }
-export function recordActivity(s,record) {
+export function recordActivity(s,record,league=false) {
   if (record.mode === 'abandoned') return;
   const p = s.clubProgress, win = record.ourGoals > record.theirGoals;
   bump(s,'matches');
   if (win) bump(s,'wins');
+  if(record.theirGoals===0)bump(s,'cleanSheets');
+  if(league){
+    bump(s,'leagueMatches');
+    if(win)bump(s,'leagueWins');
+    if(win&&record.home===false)bump(s,'awayWins');
+  }
   bump(s,'goals',record.ourGoals);
   p.xp += 55 + (win ? 25 : 0) + Math.min(20,record.ourGoals * 5);
   const lineup = new Set(record.participants ?? s.lineup);

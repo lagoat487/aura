@@ -1,5 +1,5 @@
-import * as Experience from './experience.js';
-import {FORMATIONS,seeded,price} from './career.js?v=27-11';
+import * as Experience from './experience.js?v=11.5';
+import {FORMATIONS,seeded,price} from './career.js?v=11.5';
 
 export const STANDS={north:'Norte',east:'Este',south:'Sur',west:'Oeste'};
 export const FACILITIES={medical:'Centro médico',academy:'Cantera',shop:'Tienda oficial'};
@@ -73,7 +73,8 @@ export function saveIdentity(s,values){
   identity.theme=values.theme==='dark'?'dark':'light';
 }
 export function capacity(s){
-  return s.stadium*5000+Object.values(s.revolution.stands).reduce((seats,level)=>seats+level*1250,0);
+  return Math.min(s.stadium,10)*5000+Math.max(0,s.stadium-10)*2750+
+    Object.values(s.revolution.stands).reduce((seats,level)=>seats+level*1250,0);
 }
 export function kit(s,fallback){
   const identity=s.revolution.identity;
@@ -98,7 +99,7 @@ export function matchday(s,record){
   if(record.mode==='abandoned'||record.home!==true)return {income:0,attendance:0};
   const r=s.revolution,full=capacity(s),won=record.ourGoals>record.theirGoals;
   const attendance=Math.floor(full*Math.min(.98,.5+(8-s.division)*.038+(won?.09:0)+r.facilities.shop*.019+Math.min(.045,r.experience.international*.00045)));
-  const gate=Math.min(650,Math.floor(attendance/42));
+  const gate=Math.min(650+Math.max(0,s.stadium-10)*55,Math.floor(attendance/42));
   const sponsor=r.sponsorSeason===s.season&&SPONSORS[r.sponsor];
   const commercial=(sponsor?.match??0)+(sponsor&&won&&record.ourGoals>=sponsor.target?sponsor.win:0)+r.facilities.shop*23;
   const income=Math.min(1e12-s.coins,gate+commercial);

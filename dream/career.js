@@ -1,11 +1,13 @@
 import {
   DIVISIONS, LEAGUE_SIZE, MOVEMENT_PLACES, MATCHES_PER_SEASON, DREAM, initialDivisions, validDivisions,
-  makeTeams, legacyTeams, legacyCalendar, calendar, applyScore, ordered, updateDivisions,
-} from './leagues.js?v=11.2';
-export { DIVISIONS, LEAGUE_SIZE, MOVEMENT_PLACES, MATCHES_PER_SEASON };
+  makeTeams, legacyTeams, legacyCalendar, calendar, applyScore, ordered, updateDivisions, clubProfile, opponentPlayers,
+  CLUB_ROSTER_SNAPSHOT, seedClubMap, validClubMap, identifyTeam, leagueStrength,
+} from './leagues.js?v=11.5';
+export { DIVISIONS, LEAGUE_SIZE, MOVEMENT_PLACES, MATCHES_PER_SEASON, clubProfile, opponentPlayers, CLUB_ROSTER_SNAPSHOT, leagueStrength };
 export const VERSION = 3;
 export const SAVE_KEY = 'aura_dream_career_v03';
 export const WATCH_LIMIT = 20;
+export const MAX_STADIUM_LEVEL = 25;
 export const KEY_OPTIONS={
   pass:['KeyE','KeyJ','KeyX','KeyF'],shoot:['Space','KeyK','KeyC','KeyG'],loft:['KeyL','KeyR','KeyT'],
   tackle:['KeyV','KeyB','KeyH'],change:['KeyQ','KeyZ','KeyU'],
@@ -23,8 +25,23 @@ export const FORMATIONS = {
 export const POSITION_ES = {GK:'POR',RB:'LD',RWB:'CAD',CB:'DFC',LB:'LI',LWB:'CAI',CDM:'MCD',CM:'MC',CAM:'MCO',RM:'MD',LM:'MI',RW:'ED',LW:'EI',ST:'DC',CF:'SD'};
 export function seeded(seed) { let t=seed>>>0; return () => {t+=0x6D2B79F5;let x=t;x=Math.imul(x^x>>>15,x|1);x^=x+Math.imul(x^x>>>7,x|61);return ((x^x>>>14)>>>0)/4294967296;}; }
 export function shuffle(array, random=Math.random) { const a=[...array]; for(let i=a.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a; }
-export function price(p) { return Math.round((250+Math.pow(Math.max(0,p.overall-45),2)*2.65)/10)*10; }
-export function sellPrice(p) { return Math.round(price(p)*0.55/10)*10; }
+const basePrice=p=>Math.round((250+Math.pow(Math.max(0,p.overall-45),2)*2.65)/10)*10;
+export function price(p) {
+  const premium=1.16+Math.min(.6,Math.max(0,p.overall-68)*.02);
+  return Math.round(basePrice(p)*premium/10)*10;
+}
+export function sellPrice(p) { return Math.round(basePrice(p)*.55/10)*10; }
+export function stadiumCost(level) {
+  if(level>=MAX_STADIUM_LEVEL)return null;
+  return level<=10?level*2000:20000+(level-10)*1400;
+}
+export function upgradeStadium(s) {
+  const cost=stadiumCost(s.stadium);
+  if(cost===null)throw Error('El estadio ya está al máximo.');
+  if(s.coins<cost)throw Error('Te faltan monedas para ampliar el estadio.');
+  s.coins-=cost;s.stadium++;
+  return cost;
+}
 export function unpack(data) {return data.players.map(row => Object.fromEntries(data.meta.columns.map((c,i)=>[c,row[i]])));}
 export const positions=p=>p.positions.split(',');
 export function fits(p, role) {
@@ -33,9 +50,15 @@ export function fits(p, role) {
   return groups.some(g=>g.includes(role)&&a.some(x=>g.includes(x)))?2:role==='GK'||a.includes('GK')?0:1;
 }
 export function lineupRating(s, byId) {return Math.round(s.lineup.reduce((n,id)=>n+(byId.get(id)?.overall||0),0)/11);}
-export function makeSeason(division, season, clubName, divisions=initialDivisions(division)) {
+export function makeSeason(division, season, clubName, divisions=initialDivisions(division), mapping=seedClubMap(divisions)) {
   const ids=divisions[division-1];
-  return {number:season,division,round:0,teams:makeTeams(ids,division,clubName),fixtures:calendar(ids),results:[],complete:false};
+  return {number:season,division,round:0,teams:makeTeams(ids,division,clubName,mapping),fixtures:calendar(ids),results:[],complete:false};
+}
+export function divisionTeams(s,division) {
+  if(division===s.division)return s.league.teams;
+  const groups=s.leagueSystem??initialDivisions(s.division);
+  const ids=groups[division-1];
+  return ids?makeTeams(ids,division,s.clubName,s.leagueClubMap??seedClubMap(groups)):[];
 }
 export function table(s){return ordered(s.league.teams);}
 export function matchesPlayed(s){return s.league.teams.find(team=>team.id===DREAM).played;}
@@ -61,16 +84,30 @@ export function newCareer(players,seed=Date.now()) {
   const roster=chooseStarter(players,seeded(seed));
   const s={version:VERSION,clubName:'AURA DREAM FC',coins:7000,seed,marketRound:0,market:[],watchlist:[],roster,lineup:roster.slice(0,11),formation:'4-3-3',division:8,season:1,played:0,stadium:1,captainPicked:false,history:[],pending:null,settings:{difficulty:'normal',duration:120,camera:'broadcast',quality:'high',stadium:'night',sound:false},createdAt:new Date().toISOString()};
   s.leagueSystem=initialDivisions(s.division);
-  s.league=makeSeason(s.division,s.season,s.clubName,s.leagueSystem);rotateMarket(s,players);return s;
+  s.leagueClubMap=seedClubMap(s.leagueSystem);
+  s.league=makeSeason(s.division,s.season,s.clubName,s.leagueSystem,s.leagueClubMap);rotateMarket(s,players);return s;
 }
 export function rotateMarket(s,players) {
-  const old=new Set(s.market),owned=new Set(s.roster), random=seeded(s.seed+s.marketRound*13991+773);
+  const old=new Set(s.market),owned=new Set(s.roster),random=seeded(s.seed+s.marketRound*13991+773);
+  const locked=s.clubProgress?.lockedOffer;
+  const keep=old.has(locked)&&!owned.has(locked)?[locked]:[];
   const available=players.filter(p=>!owned.has(p.id)&&!old.has(p.id));
-  const pick=(min,max)=>shuffle(available.filter(p=>p.overall>=min&&p.overall<=max&&!s.market.includes(p.id)),random)[0];
-  s.market=[];
-  for(const [min,max] of [[84,99],[80,87],[75,82],[70,78],[65,74],[60,70],[55,68],[70,85]]){const p=pick(min,max);if(p)s.market.push(p.id);}
-  // A first look at the stars; all later windows are drawn from the full catalogue.
-  if(s.marketRound===0)for(const [i,id] of ['277643','158023','256079'].entries())if(!owned.has(id)&&players.some(p=>p.id===id)&&!s.market.includes(id))s.market[i]=id;
+  const offers=new Set(keep);
+  if(s.marketRound===0){
+    for(const id of ['277643','158023','256079'])if(available.some(p=>p.id===id))offers.add(id);
+  }
+  const level=Math.floor((8-s.division)/3);
+  const ranges=[[87+level,99],[84+level,91],[82+level,88],[80,86],[78,84],[75,82],[72,79],[69,76]];
+  const pick=(low,high)=>{
+    const choices=available.filter(p=>p.overall>=low&&p.overall<=high&&!offers.has(p.id));
+    const player=choices[Math.floor(random()*choices.length)];
+    if(player)offers.add(player.id);
+  };
+  const firstMarketStars=s.marketRound===0?offers.size-keep.length:0;
+  for(const [min,max] of ranges.slice(firstMarketStars))if(offers.size<8)pick(min,max);
+  for(const player of available)if(offers.size<8)offers.add(player.id);
+  for(const p of players)if(offers.size<8&&!owned.has(p.id))offers.add(p.id);
+  s.market=[...offers];
   s.marketRound++;
 }
 export function buy(s,p) {
@@ -118,6 +155,13 @@ export function pickCaptain(s,p,byId){
 }
 function poisson(lambda,rnd){let p=1,k=0,L=Math.exp(-lambda);do{k++;p*=rnd();}while(p>L&&k<9);return k-1;}
 export function simulateScore(homeRating,awayRating,rnd=Math.random){return [Math.min(6,poisson(Math.max(.25,1.4+(homeRating-awayRating)*.045),rnd)),Math.min(6,poisson(Math.max(.2,1.1+(awayRating-homeRating)*.045),rnd))];}
+export function simulateLeagueScore(home,away,rnd=Math.random) {
+  const edge=Math.max(-22,Math.min(22,home-away+1.8));
+  const total=2.62+Math.min(.4,Math.abs(edge)*.024);
+  const share=1/(1+Math.exp(-edge/7));
+  const goals=chance=>Math.min(7,poisson(Math.max(.24,total*chance),rnd));
+  return [goals(share),goals(1-share)];
+}
 export function beginMatch(s){
   if(s.league.complete)throw Error('Inicia la siguiente temporada para jugar.');
   if(s.pending)return s.pending;
@@ -131,7 +175,7 @@ function settleMatchday(s, score, random, byClub) {
   const league=s.league;
   const results=league.fixtures[league.round].map(([h,a])=>{
     const home=byClub.get(h),away=byClub.get(a);
-    const goals=h===DREAM||a===DREAM?score:simulateScore(home.rating,away.rating,random);
+    const goals=h===DREAM||a===DREAM?score:simulateLeagueScore(leagueStrength(home,s.division),leagueStrength(away,s.division),random);
     applyScore(home,away,...goals);
     return {h,a,score:goals};
   });
@@ -163,20 +207,22 @@ export function nextSeason(s){
   const rank=table(s).findIndex(team=>team.id===DREAM)+1;
   const oldDivision=s.division;
   if(s.leagueSystem){
-    s.leagueSystem=updateDivisions(s,simulateScore,seeded);
+    s.leagueClubMap??=seedClubMap(s.leagueSystem);
+    s.leagueSystem=updateDivisions(s,simulateLeagueScore,seeded);
     s.division=s.leagueSystem.findIndex(ids=>ids.includes(DREAM))+1;
   }else{
     const places=movementPlaces(s);
     if(rank<=places&&s.division>1)s.division--;
     else if(rank>s.league.teams.length-places&&s.division<DIVISIONS.length)s.division++;
     s.leagueSystem=initialDivisions(s.division);
+    s.leagueClubMap=seedClubMap(s.leagueSystem);
   }
   let movement='Permanencia';
   if(s.division<oldDivision){movement='Ascenso';s.coins+=2000;}
   else if(s.division>oldDivision)movement='Descenso';
   else if(rank===1&&s.division===1){movement='Campeón de Élite';s.coins+=5000;}
   s.season++;
-  s.league=makeSeason(s.division,s.season,s.clubName,s.leagueSystem);
+  s.league=makeSeason(s.division,s.season,s.clubName,s.leagueSystem,s.leagueClubMap);
   return movement;
 }
 
@@ -190,6 +236,7 @@ function validLeague(s){
   const legacyRounds=league.legacyRounds??0;
   if(!Number.isInteger(legacyRounds)||legacyRounds<0||legacyRounds>14||(legacy&&legacyRounds))return false;
   if(!legacy&&!validDivisions(s.leagueSystem,s.division))return false;
+  if(s.leagueClubMap!==undefined&&(legacy||!validClubMap(s.leagueClubMap,s.leagueSystem)))return false;
   const ids=legacy?legacyTeams():s.leagueSystem[s.division-1];
   if(legacyRounds&&legacyTeams().some((id,index)=>ids[index]!==id))return false;
   const expected=legacy?legacyCalendar():calendar(ids,legacyRounds);
@@ -233,6 +280,13 @@ function expandSavedLeague(s){
   league.legacyRounds=legacyRounds;
 }
 
+function restoreClubIdentities(s){
+  const groups=s.leagueSystem??initialDivisions(s.division);
+  const mapping=s.leagueClubMap??seedClubMap(groups);
+  if(s.leagueSystem)s.leagueClubMap=mapping;
+  for(const team of s.league.teams)identifyTeam(team,mapping[team.id]);
+}
+
 export function validateSave(value,byId){
   const fail=()=>{throw Error('Esta copia no es una partida válida de AURA DREAM v0.3.');};
   if(!value||value.version!==VERSION||!Array.isArray(value.roster)||value.roster.length<11||value.roster.length>32)fail();
@@ -244,7 +298,7 @@ export function validateSave(value,byId){
   if(!Array.isArray(value.market)||value.market.length!==8||new Set(value.market).size!==8||value.market.some(id=>!byId.has(id)))fail();
   const watched=value.watchlist??[];
   if(!Array.isArray(watched)||watched.length>WATCH_LIMIT||new Set(watched).size!==watched.length||watched.some(id=>!byId.has(id)))fail();
-  if(typeof value.clubName!=='string'||value.clubName.length<1||value.clubName.length>28||!Number.isInteger(value.stadium)||value.stadium<1||value.stadium>10)fail();
+  if(typeof value.clubName!=='string'||value.clubName.length<1||value.clubName.length>28||!Number.isInteger(value.stadium)||value.stadium<1||value.stadium>MAX_STADIUM_LEVEL)fail();
   if(!validLeague(value)||!Array.isArray(value.history)||value.history.length>100)fail();
   if(value.history.some(h=>!h||typeof h.opponent!=='string'||typeof h.id!=='string'||['ourGoals','theirGoals','reward'].some(k=>!Number.isFinite(h[k]))))fail();
   if(!value.settings||!['easy','normal','hard','adaptive'].includes(value.settings.difficulty)||![90,120,180].includes(value.settings.duration)||!['broadcast','wide','stadium','tele','immersive'].includes(value.settings.camera))fail();
@@ -256,5 +310,6 @@ export function validateSave(value,byId){
   if(value.settings.touchSize!==undefined&&!['compact','standard','large'].includes(value.settings.touchSize))result.settings.touchSize='standard';
   result.watchlist=watched.filter(id=>!value.roster.includes(id));
   expandSavedLeague(result);
+  restoreClubIdentities(result);
   return result;
 }

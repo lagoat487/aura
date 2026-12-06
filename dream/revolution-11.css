@@ -94,3 +94,52 @@ body[data-avatar=mint] .aura-profile-name{--avatar-tint:#4ce5af}
 .dream-standings tr[data-league-zone=relegation] td:first-child{border-inline-start:3px solid #ca4d60}
 .career-overview .standings-scroll{max-height:550px;overflow:auto;overscroll-behavior:contain}
 .career-overview .dream-standings thead th{position:sticky;top:0;z-index:1}
+.dream-club-crest,
+.dream-match-crest,
+.dream-score-crest {
+  object-fit: contain;
+  flex: 0 0 auto;
+}
+.dream-club-crest { width: 28px; height: 28px; }
+.feature-team .dream-club-crest { width: 58px; height: 58px; }
+.dream-match-crest { width: 44px; height: 44px; margin-inline: auto; }
+.dream-score-crest { width: 18px; height: 18px; vertical-align: middle; margin-right: 5px; }
+.dream-club-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 0;
+  border: 0;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.dream-club-link:hover span { text-decoration: underline; }
+.dream-club-link:focus-visible { outline: 2px solid #3296dc; outline-offset: 3px; }
+.dream-division-list label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dream-division-list ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(100%,248px),1fr));
+  gap: 4px 16px;
+}
+.dream-division-list ul,
+.dream-rival-squad { margin: 10px 0; padding: 0; list-style: none; }
+.dream-division-list li,
+.dream-rival-squad li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 4px;
+  border-bottom: 1px solid #8fb6d24d;
+}
+.dream-division-list li > b,
+.dream-rival-squad li > b { white-space: nowrap; }
+.dream-rival-summary { display: flex; align-items: center; gap: 14px; margin: 12px 0 18px; }
+.dream-rival-summary img { width: 64px; height: 64px; object-fit: contain; }
+.dream-rival-summary p { margin: 4px 0 0; }
+.dream-rival-squad li { display: grid; grid-template-columns: 3em 1fr auto; }
+.dream-rival-squad li > span { font-size: .8rem; }
+.stadium-card progress { width: 100%; margin-block: 7px; }

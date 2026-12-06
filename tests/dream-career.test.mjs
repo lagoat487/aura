@@ -13,6 +13,7 @@ function complete(s,ourGoals=3,theirGoals=0,mode='simulation'){
 function legacyCareer(){
   const s=career();
   delete s.leagueSystem;
+  delete s.leagueClubMap;
   s.league.teams=makeTeams(legacyTeams(),s.division,s.clubName);
   s.league.fixtures=legacyCalendar();
   return s;
@@ -71,10 +72,12 @@ test('Repeated market windows remain unique and change after every match',()=>{
 test('Promotion is based on a completed season and cannot skip divisions',()=>{
   const s=career();assert.throws(()=>C.nextSeason(s));for(let i=0;i<48;i++)complete(s,4,0);
   const oldDivisions=structuredClone(s.leagueSystem),promoted=C.table(s).slice(0,5).map(team=>team.id);
+  const previousClubs=structuredClone(s.leagueClubMap);
   assert.equal(C.table(s)[0].id,'dream');assert.equal(C.table(s)[0].pts,144);assert.equal(C.nextSeason(s),'Ascenso');
   assert.equal(s.division,7);assert.equal(s.season,2);assert.equal(s.league.round,0);assert.equal(s.played,48);
   assert.deepEqual(s.leagueSystem.map(ids=>ids.length),Array(8).fill(25));
   assert.deepEqual(s.leagueSystem.flat().sort(),oldDivisions.flat().sort());
+  assert.deepEqual(s.leagueClubMap,previousClubs);
   for(const id of promoted)assert.ok(s.leagueSystem[6].includes(id));
   for(let i=0;i<8;i++){
     const after=s.leagueSystem[i],previous=oldDivisions[i];
@@ -111,8 +114,10 @@ test('In-progress 11.1 saves keep balances, roster, cup bracket, played results 
     assert.deepEqual(migrated[key],original[key],key);
   }
   assert.deepEqual(migrated.league.results,original.league.results);
-  assert.deepEqual(C.fixture(migrated),previousFixture);
-  assert.deepEqual(Club.cupStatus(migrated,'harbour'),bracket);
+  assert.deepEqual(C.fixture(migrated).pair,previousFixture.pair);
+  assert.equal(C.fixture(migrated).home,previousFixture.home);
+  assert.ok(C.clubProfile(C.fixture(migrated).opponent.clubId));
+  assert.deepEqual(Club.cupStatus(migrated,'harbour').remaining.map(team=>team.id),bracket.remaining.map(team=>team.id));
   assert.equal(migrated.clubProgress.pending.id,cup.id);
   assert.equal(complete(migrated).id,pending.id);
   while(!migrated.league.complete)complete(migrated);
@@ -124,7 +129,9 @@ test('An already completed 11.1 league keeps its final table until the next seas
   const s=legacyCareer();
   for(let i=0;i<14;i++)complete(s);
   const restored=C.validateSave(s,byId);
-  assert.deepEqual(restored,s);
+  assert.deepEqual(restored.league.results,s.league.results);
+  assert.deepEqual(restored.history,s.history);
+  assert.deepEqual(C.table(restored).map(team=>team.pts),C.table(s).map(team=>team.pts));
   assert.equal(C.nextSeason(restored),'Ascenso');
   assert.equal(restored.league.teams.length,25);
   assert.equal(restored.played,14);
@@ -132,7 +139,7 @@ test('An already completed 11.1 league keeps its final table until the next seas
   assert.deepEqual(C.validateSave(restored,byId),restored);
 });
 test('Transfers debit once, reject duplicates and reject unaffordable signings',()=>{
-  const s=career(),p=byId.get(s.market[0]),coins=s.coins;
+  const s=career(),coins=s.coins,p=s.market.map(id=>byId.get(id)).find(player=>C.price(player)<=coins);
   C.buy(s,p);assert.equal(s.coins,coins-C.price(p));assert.equal(s.roster.filter(id=>id===p.id).length,1);assert.throws(()=>C.buy(s,p));
   s.coins=0;assert.throws(()=>C.buy(s,byId.get(s.market[1])));assert.equal(s.coins,0);
 });

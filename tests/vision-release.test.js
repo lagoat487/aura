@@ -30,9 +30,9 @@ test('the current release ships its UI, match engine and career save in dependen
 
  for(const entry of ['index.html','mobile.html','play.html']){
   const html=read(entry);
-  assert.match(html,/<title>AURA 27 · REVOLUTION 11\.2/);
+  assert.match(html,/<title>AURA 27 · REVOLUTION 11\.5/);
   for(const runtime of ['match-engine-99-specials','match-ui-101','evolution-ui-99-control2','game-99','aura-dream-101']){
-   assert.ok(html.includes('./'+runtime+'.js?v='+(['match-engine-99-specials','game-99'].includes(runtime)?'11.1':'11.2')));
+   assert.ok(html.includes('./'+runtime+'.js?v='+(['match-engine-99-specials','game-99'].includes(runtime)?'11.1':runtime==='match-ui-101'?'11.2':'11.5')));
   }
   assert.ok(html.indexOf('./career-save-102.js')<html.indexOf('./game-99.js'));
   assert.ok(html.includes('./vision-103.css'));

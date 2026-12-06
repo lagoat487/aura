@@ -1,4 +1,4 @@
-import * as Career from './career.js?v=27-fluido';
+import * as Career from './career.js?v=11.5';
 
 export const STYLES={bowl:'Anillo',classic:'Tribunas rectas',terraces:'Terrazas abiertas'};
 export const TURFS={emerald:'Esmeralda',coastal:'Costa',pine:'Pino'};

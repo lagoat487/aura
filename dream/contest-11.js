@@ -1,4 +1,4 @@
-import {FORMATIONS,fits,seeded,shuffle} from './career.js?v=27-11';
+import {FORMATIONS,fits,seeded,shuffle} from './career.js?v=11.5';
 
 export const NATIONS={
   Ecuador:'Ecuador',Argentina:'Argentina',Brazil:'Brasil',Uruguay:'Uruguay',Mexico:'México',

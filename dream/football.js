@@ -1,4 +1,4 @@
-import { FORMATIONS, positions, seeded } from './career.js?v=27-fluido';
+import { FORMATIONS, positions, seeded } from './career.js?v=11.5';
 export const FIELD={halfLength:52.5,halfWidth:34,goalHalfWidth:3.66,goalHeight:2.44};
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
@@ -22,15 +22,18 @@ function bases(formation){
 }
 export const canEnterSlot=(player,index)=>Boolean(player)&&positions(player).includes("GK")===(index===0);
 export class FootballSimulation {
-  constructor({roster,opponentRating=64,formation='4-3-3',duration=120,difficulty='normal',seed=123,onEvent=()=>{},scenario,weather='clear',custom}={}){
+  constructor({roster,opponentRoster,opponentRating=64,formation='4-3-3',duration=120,difficulty='normal',seed=123,onEvent=()=>{},scenario,weather='clear',custom}={}){
     this.duration=duration;this.difficulty=difficulty;this.random=seeded(seed);this.onEvent=onEvent;this.elapsed=0;this.half=1;this.attack=1;this.score=[0,0];this.shots=[0,0];this.tackles=[0,0];this.finished=false;this.paused=false;this.freeze=0;this.ball={x:0,z:0,y:.32,vx:0,vz:0,vy:0,lastTeam:0};this.owner=null;this.kickLock=0;this.lastKicker=null;this.lastKickerTime=0;this.controlled=9;this.players=[];this.time=0;this.message='';
     this.scorers=[];
     this.assists=[];
     this.weather=weather;this.seed=seed;this.tactic='balanced';this.practice=custom?.practice===true;this.golden=custom?.golden===true;
-    const base=bases(formation);
-    for(let team=0;team<2;team++)for(let i=0;i<11;i++){
-      const data=team===0?roster?.[i]:null,overall=data?.overall||opponentRating;
-      this.players.push({team,index:i,id:data?.id||`rival-${i}`,name:data?.name||['Portero','Lateral','Central','Defensa','Lateral','Medio','Pivote','Interior','Extremo','Delantero','Extremo'][i],overall,pace:data?.pace||overall,shooting:data?.shooting||overall,passing:data?.passing||overall,defending:data?.defending||overall,x:0,z:0,vx:0,vz:0,dirX:team===0?1:-1,dirZ:0,baseX:base[i][0],baseZ:base[i][1],stamina:1,cooldown:0,ownerTime:0,phase:this.random()*6,role:FORMATIONS[formation][i]});
+    for(const [team,teamRoster] of [roster,opponentRoster].entries()){
+      const shape=team===1&&teamRoster?.length===11?'4-3-3':formation;
+      const base=bases(shape);
+      for(let i=0;i<11;i++){
+        const data=teamRoster?.[i],overall=data?.overall||opponentRating;
+        this.players.push({team,index:i,id:data?.id||`rival-${i}`,name:data?.name||['Portero','Lateral','Central','Defensa','Lateral','Medio','Pivote','Interior','Extremo','Delantero','Extremo'][i],overall,pace:data?.pace||overall,shooting:data?.shooting||overall,passing:data?.passing||overall,defending:data?.defending||overall,x:0,z:0,vx:0,vz:0,dirX:team===0?1:-1,dirZ:0,baseX:base[i][0],baseZ:base[i][1],stamina:1,cooldown:0,ownerTime:0,phase:this.random()*6,role:FORMATIONS[shape][i]});
+      }
     }
     for(const [i,player] of this.players.slice(0,11).entries())player.stamina=clamp((roster?.[i]?.condition??100)/100,.38,1);
     this.participants=this.players.slice(0,11).map(p=>p.id);
@@ -70,7 +73,8 @@ export class FootballSimulation {
   resetKickoff(team){
     for(const p of this.players){const dir=this.direction(p.team);p.x=p.baseX*dir;p.z=p.baseZ*dir;p.vx=0;p.vz=0;p.ownerTime=0;p.cooldown=.8;}
     const selected=this.players.find(p=>p.team===0&&p.role==='ST')?.index??9;
-    const taker=this.players[(this.practice?0:team)*11+selected],dir=this.direction(taker.team);taker.x=this.practice?dir*31:-dir;taker.z=0;taker.dirX=dir;taker.dirZ=0;this.owner=taker;this.ball={x:this.practice?taker.x+dir:0,z:0,y:.32,vx:0,vz:0,vy:0,lastTeam:taker.team};this.controlled=selected;this.lastKicker=null;this.receiving=null;this.passFrom=null;this.assistCandidate=null;this.kickLock=.5;
+    const side=this.practice?0:team;
+    const taker=this.players.find(p=>p.team===side&&p.role==='ST')??this.players[side*11+selected],dir=this.direction(taker.team);taker.x=this.practice?dir*31:-dir;taker.z=0;taker.dirX=dir;taker.dirZ=0;this.owner=taker;this.ball={x:this.practice?taker.x+dir:0,z:0,y:.32,vx:0,vz:0,vy:0,lastTeam:taker.team};this.controlled=selected;this.lastKicker=null;this.receiving=null;this.passFrom=null;this.assistCandidate=null;this.kickLock=.5;
   }
   move(p,targetX,targetZ,dt,sprint=false){
     const dx=targetX-p.x,dz=targetZ-p.z,d=Math.hypot(dx,dz);let speed=(4.9+(p.pace/100)*2.0)*(sprint?1.32:1)*(p.stamina*.22+.78);
